@@ -54,3 +54,35 @@ def test_upsert_is_idempotent(engine):
     with engine.begin() as conn:
         conn.execute(UPSERT_LAUNCH, row)  # same key again
     assert _count(engine) == first == 1
+
+
+# --------------------------------------------------------------------------- #
+# Connection-URL normalisation
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        # What Neon/Supabase actually hand out.
+        (
+            "postgresql://u:p@host/db?sslmode=require",
+            "postgresql+psycopg://u:p@host/db?sslmode=require",
+        ),
+        # Heroku-style, still emitted by some providers.
+        ("postgres://u:p@host/db", "postgresql+psycopg://u:p@host/db"),
+        # An explicit driver is the author's choice and is left alone.
+        ("postgresql+psycopg://u:p@host/db", "postgresql+psycopg://u:p@host/db"),
+        ("postgresql+psycopg2://u:p@host/db", "postgresql+psycopg2://u:p@host/db"),
+    ],
+)
+def test_sqlalchemy_url_pins_psycopg3(given, expected):
+    """A bare postgresql:// URL must not resolve to psycopg2.
+
+    SQLAlchemy maps `postgresql://` to psycopg2, which is not a dependency of
+    this project. On a machine that happens to have psycopg2 installed the bug
+    is invisible; on a clean deploy it is a hard ModuleNotFoundError at import.
+    """
+    from src.config import Settings
+
+    assert Settings(database_url=given).sqlalchemy_url == expected

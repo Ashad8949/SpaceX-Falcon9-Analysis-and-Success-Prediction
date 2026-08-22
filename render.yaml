@@ -9,7 +9,7 @@ services:
     name: falcon9-analytics
     runtime: python
     plan: free
-    buildCommand: pip install -e .
+    buildCommand: pip install -r requirements-dashboard.txt
     # $PORT is supplied by Render; binding to 0.0.0.0 is required or the health
     # check never passes.
     startCommand: >-

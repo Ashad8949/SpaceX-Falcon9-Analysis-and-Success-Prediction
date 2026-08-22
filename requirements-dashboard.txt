@@ -1,0 +1,17 @@
+# Runtime dependencies for the deployed dashboard ONLY.
+#
+# Deliberately not `pip install -e .`: pyproject's dependency list covers the
+# whole platform, including scikit-learn, LightGBM and SHAP. The web service
+# trains nothing, and SHAP drags in numba + llvmlite, which is the slowest and
+# most memory-hungry part of the install — the usual way a small instance's
+# build dies. Verified against the app's actual import graph.
+#
+# `src` is NOT installed as a package here; app/streamlit_app.py puts the repo
+# root on sys.path, so `from src.ingest.db import engine` resolves either way.
+streamlit>=1.38
+plotly>=5.24
+pandas>=2.2
+pyyaml>=6.0
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+pydantic-settings>=2.4
