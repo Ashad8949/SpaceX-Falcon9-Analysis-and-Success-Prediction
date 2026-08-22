@@ -218,9 +218,13 @@ function glowSprite() {
 const GLOW = glowSprite();
 
 /* ---- renderer --------------------------------------------------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x03060c, 1);
+// Additive glow from hundreds of overlapping satellites clips to white without
+// tone mapping, which throws away both hue and any sense of relative density.
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 document.getElementById('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
@@ -296,15 +300,15 @@ DATA.rings.forEach(r => {
   const pts = [];
   for (let k = 0; k <= 160; k++) pts.push(orbitPoint(r.radius, r.inclination, r.raan, k / 160 * TAU, new THREE.Vector3()));
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: new THREE.Color(r.color), transparent: true, opacity: .13 }));
+    new THREE.LineBasicMaterial({ color: new THREE.Color(r.color), transparent: true, opacity: .085 }));
   ringGroup.add(line);
 });
 
 /* ---- satellites: instanced body + panels, plus a glow ----------- */
 const MAXP = LAUNCHES.length;
 const state = [];
-const satMat = new THREE.MeshStandardMaterial({ roughness: .45, metalness: .35 });
-const panMat = new THREE.MeshStandardMaterial({ roughness: .30, metalness: .55 });
+const satMat = new THREE.MeshBasicMaterial();
+const panMat = new THREE.MeshBasicMaterial();
 const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(.008, .008, .014), satMat, MAXP);
 const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(.040, .0012, .011), panMat, MAXP);
 bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -324,7 +328,7 @@ scene.add(new THREE.Points(glowGeo, new THREE.ShaderMaterial({
     vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*300./-mv.z;
     gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5);
-    if(d>.5) discard; gl_FragColor=vec4(vC,smoothstep(.5,.06,d)*.85); }`
+    if(d>.5) discard; gl_FragColor=vec4(vC,smoothstep(.5,.06,d)*.30); }`
 })));
 
 /* ---- colour modes ------------------------------------------------ */
@@ -439,7 +443,7 @@ function settle(rec) {
                raan: 360 * rec.pl / s.planes, theta: rec.th, rate: s.rate });
   _c.set(colOf(rec));
   gCol[i*3] = _c.r; gCol[i*3+1] = _c.g; gCol[i*3+2] = _c.b;
-  gSz[i] = 1.35;
+  gSz[i] = 1.10;
   bodies.setColorAt(i, _c);
   panels.setColorAt(i, _c.clone().multiplyScalar(.55));
   glowGeo.setDrawRange(0, state.length);
@@ -631,7 +635,7 @@ function tick() {
       arr[i*3] = pos.x; arr[i*3+1] = pos.y; arr[i*3+2] = pos.z;
 
       const hidden = isolate !== null && s.rec[m.field] !== isolate;
-      gSz[i] = hidden ? 0 : 1.35;
+      gSz[i] = hidden ? 0 : 1.10;
       if (hidden) { bodies.setMatrixAt(i, ZERO); panels.setMatrixAt(i, ZERO); continue; }
 
       orbitPoint(s.radius, s.inc, s.raan, s.theta + .01, nxt);
