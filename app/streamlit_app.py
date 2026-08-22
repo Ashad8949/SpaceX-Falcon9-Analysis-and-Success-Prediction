@@ -9,6 +9,7 @@ Each page is its own module with a `render()`; the design system lives in
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from pathlib import Path
 
@@ -33,6 +34,8 @@ import page_reusability  # noqa: E402
 import page_upcoming  # noqa: E402
 import queries as Q  # noqa: E402
 import theme as T  # noqa: E402
+from sqlalchemy.engine import make_url  # noqa: E402
+from sqlalchemy.exc import SQLAlchemyError  # noqa: E402
 
 
 def _status() -> tuple[str, list[tuple[str, str]]]:
@@ -55,6 +58,45 @@ def _status() -> tuple[str, list[tuple[str, str]]]:
         pills.append((f"launches through {pd.Timestamp(last).date()}", ""))
     pills.append(("source: Launch Library 2", ""))
     return subtitle, pills
+
+
+def _warehouse_down(exc: Exception) -> None:
+    """Explain an unreachable warehouse instead of dumping a stack trace.
+
+    This app is public. A visitor who cannot reach the database should get a
+    sentence telling them what is wrong, not sixty frames of SQLAlchemy — and
+    the most common cause by far is a deployment with no DATABASE_URL set,
+    which falls back to the localhost default and dials a port that is not
+    there.
+    """
+    host = "localhost"
+    # Never raise inside the failure handler.
+    with contextlib.suppress(Exception):
+        host = make_url(Q.engine.url.render_as_string(hide_password=True)).host or host
+
+    T.section(
+        "The dashboard cannot reach its warehouse",
+        eyebrow="Connection failed",
+        body=f"Every page reads from Postgres, so nothing can render until the connection "
+        f"works. The app is currently pointed at <code>{host}</code>.",
+    )
+    if host in ("localhost", "127.0.0.1"):
+        T.note(
+            "<strong>DATABASE_URL is not set.</strong> That is the default in "
+            "<code>src/config.py</code>, so the app is dialling its own container. Set "
+            "<code>DATABASE_URL</code> in the host's environment to the warehouse connection "
+            "string and redeploy.",
+            caveat=True,
+        )
+    else:
+        T.note(
+            "The connection string is set but the server refused it. Check that the database "
+            "is awake — free managed Postgres suspends when idle — and that the host allows "
+            "connections from this service.",
+            caveat=True,
+        )
+    with st.expander("Technical detail"):
+        st.code(f"{type(exc).__name__}: {exc}", language="text")
 
 
 # Navigation is declared to Streamlit for routing and deep links, but drawn by
@@ -97,4 +139,9 @@ choice = st.segmented_control(
 if choice and choice != current.title:
     st.switch_page(next(p for p in PAGES if p.title == choice))
 
-current.run()
+try:
+    current.run()
+except SQLAlchemyError as exc:
+    # Only database failures are handled here. A genuine bug in a page should
+    # still surface as an exception rather than be disguised as an outage.
+    _warehouse_down(exc)
