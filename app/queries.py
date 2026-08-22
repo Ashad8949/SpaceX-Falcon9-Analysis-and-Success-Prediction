@@ -78,6 +78,65 @@ def launches() -> pd.DataFrame:
 
 
 @st.cache_data(ttl=TTL, show_spinner=False)
+def missions() -> pd.DataFrame:
+    """Launch-level mission detail: destination, customer, and list price.
+
+    `launch_cost_usd` is LL2's published price for the vehicle CONFIGURATION,
+    not a per-payload cost. It is a real published figure — unlike the modelled
+    numbers in assumptions.yml — but it prices the whole launch.
+
+    Internal vs external is derived from the mission text: SpaceX flying its own
+    Starlink satellites is the company as its own customer, and that split is
+    the point of the analysis it feeds.
+    """
+    return _read(
+        """
+        select
+            launch_id, launch_name, launched_at, rocket_config,
+            orbit_abbrev, orbit_name, mission_type, mission_description,
+            launch_cost_usd, landing_outcome,
+            case
+                when strpos(lower(launch_name), 'starlink') > 0
+                  or strpos(lower(coalesce(mission_description, '')), 'starlink') > 0
+                    then 'Starlink (internal)'
+                else 'External customer'
+            end as customer
+        from analytics_marts.fct_launch
+        where is_completed
+        order by launched_at
+        """,
+        dates=["launched_at"],
+    )
+
+
+@st.cache_data(ttl=TTL, show_spinner=False)
+def customer_mix() -> pd.DataFrame:
+    """Annual split between SpaceX's own payloads and paying customers."""
+    df = _read(
+        """
+        select
+            date_trunc('year', launched_at)::date                as year,
+            count(*)                                             as launches,
+            count(*) filter (
+                where strpos(lower(launch_name), 'starlink') > 0
+                   or strpos(lower(coalesce(mission_description, '')), 'starlink') > 0
+            )                                                    as internal,
+            sum(launch_cost_usd)                                 as list_value_usd
+        from analytics_marts.fct_launch
+        where is_completed
+        group by 1
+        order by 1
+        """,
+        dates=["year"],
+    )
+    if df.empty:
+        return df
+    df["external"] = df["launches"] - df["internal"]
+    df["internal_pct"] = (100 * df["internal"] / df["launches"]).round(1)
+    return df
+
+
+@st.cache_data(ttl=TTL, show_spinner=False)
 def launch_sites() -> pd.DataFrame:
     """One row per physical launch site, with coordinates, for the map.
 
