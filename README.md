@@ -118,15 +118,26 @@ tests/        pytest for src/
 ## Dashboard
 
 Five pages — Overview, Reusability, Economics, Model, Upcoming — with a shared
-design system rather than default Streamlit chrome:
+design system rather than default Streamlit chrome. Overview carries a launch-site
+map: four sites, marker area by launch count, a region switch that separates the
+two Florida pads (5.5 km apart, one dot at world scale), and a per-site record
+panel. It uses Plotly's `Scattergeo`, so it needs no tile server, API token or
+outbound request — a Mapbox basemap renders locally and then fails silently
+behind a strict CSP.
 
 ```
 app/streamlit_app.py   entry: page config, masthead, navigation
 app/theme.py           design system: tokens, CSS, Plotly chrome, components
 app/queries.py         every SQL read, cached, in one place
 app/filters.py         the shared year / vehicle filter bar
+app/sites_map.py       the launch-site map and its per-site record panel
 app/page_*.py          one module per page, each exposing render()
 ```
+
+Deployment is described by [`render.yaml`](render.yaml) — `DATABASE_URL` is set in
+the Render dashboard, never in the file. Note that `models/*.joblib` is gitignored,
+so a fresh deploy serves the warehouse and the logged predictions but cannot score
+a newly ingested launch until `make train` has run on the host.
 
 Two conventions worth knowing before editing it:
 
@@ -142,6 +153,12 @@ Two conventions worth knowing before editing it:
 
 ## Status
 
-This repo is a rebuild of the IBM Data Science capstone into a scheduled, tested,
-documented analytics platform. See [docs/implementation-guide.md](docs/implementation-guide.md)
-for the full phased plan and rationale.
+Running. The warehouse holds 824 launches through August 2026, the pipeline
+refreshes weekly on GitHub Actions, and the prediction log grades itself as
+logged launches fly. See [docs/implementation-guide.md](docs/implementation-guide.md)
+for the phased build plan and the reasoning behind each decision.
+
+The launch and landing data originally came from a course exercise; everything
+here — the warehouse, the transformation layer, the scheduling, the validation
+strategy, the dashboard and every finding above — was built from scratch around
+it. The original notebooks are kept in `notebooks/` as an exploration record.

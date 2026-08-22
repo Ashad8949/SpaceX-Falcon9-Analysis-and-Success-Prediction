@@ -78,6 +78,62 @@ def launches() -> pd.DataFrame:
 
 
 @st.cache_data(ttl=TTL, show_spinner=False)
+def launch_sites() -> pd.DataFrame:
+    """One row per physical launch site, with coordinates, for the map.
+
+    Pads with no coordinate are dropped rather than plotted at (0, 0) — the
+    Gulf of Guinea is a classic null-island artefact and it would be the most
+    prominent mark on the map.
+    """
+    df = _read(
+        """
+        select
+            s.pad_name,
+            s.pad_location,
+            s.pad_latitude                                        as lat,
+            s.pad_longitude                                       as lon,
+            count(*)                                              as launches,
+            count(*) filter (where f.landing_attempted)           as attempts,
+            count(*) filter (where f.landing_success)             as recoveries,
+            count(*) filter (where f.booster_flight_seq > 1)      as reflights,
+            count(distinct f.rocket_config)                       as vehicles,
+            count(distinct f.booster_serial)                      as boosters,
+            min(s.launched_at)::date                              as first_launch,
+            max(s.launched_at)::date                              as last_launch
+        from analytics_staging.stg_ll2__launches s
+        join analytics_marts.fct_launch f using (launch_id)
+        where f.is_completed
+          and s.pad_latitude is not null and s.pad_longitude is not null
+          and s.pad_name <> 'Unknown Pad'
+        group by 1, 2, 3, 4
+        order by launches desc
+        """,
+        dates=["first_launch", "last_launch"],
+    )
+    if df.empty:
+        return df
+    df["recovery_rate_pct"] = (100 * df["recoveries"] / df["attempts"].replace(0, pd.NA)).round(1)
+    df["status"] = df["last_launch"].apply(
+        lambda d: "Active" if (pd.Timestamp.now() - pd.Timestamp(d)).days <= 365 else "Retired"
+    )
+    return df
+
+
+@st.cache_data(ttl=TTL, show_spinner=False)
+def site_upcoming() -> pd.DataFrame:
+    """Pending predicted launches per pad — the forward view for the map popup."""
+    return _read(
+        """
+        select s.pad_name, count(*) as upcoming
+        from ml.prediction_log p
+        join analytics_staging.stg_ll2__launches s using (launch_id)
+        where p.actual_outcome is null and s.pad_name <> 'Unknown Pad'
+        group by 1
+        """
+    )
+
+
+@st.cache_data(ttl=TTL, show_spinner=False)
 def pads() -> pd.DataFrame:
     """Launch counts per pad, joined back to the fact for the family filter."""
     return _read(
