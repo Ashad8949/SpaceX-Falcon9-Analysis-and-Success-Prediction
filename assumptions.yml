@@ -1,0 +1,27 @@
+# Assumptions behind MODELED cost-per-kg estimates.
+#
+# SpaceX does not publish internal launch costs. Every cost figure in the
+# dashboard is an ESTIMATE derived from the published list prices and analyst
+# assumptions below. The dashboard and README must label these as estimates.
+#
+# Edit these values to see how the modeled economics change; the metrics layer
+# and dashboard read from this file so the numbers stay honest and traceable.
+
+list_price_usd:
+  # Published Falcon 9 list price (rideshare/dedicated, USD).
+  falcon9_dedicated: 69_750_000   # SpaceX published list price
+  falcon9_reused_discount_pct: 10 # rough public estimate for a flight-proven booster
+
+payload_capacity_kg:
+  leo_expendable: 22_800          # Falcon 9 to LEO, expendable
+  leo_reused: 17_400              # reduced when reserving propellant for RTLS/ASDS
+
+reuse_economics:
+  # Analyst assumption: fraction of first-stage manufacturing cost recovered per reflight.
+  first_stage_cost_share_pct: 60  # first stage as a share of total vehicle cost
+  refurbishment_cost_pct: 10      # refurb cost as a share of a new first stage
+
+notes: >
+  These figures are illustrative and sourced from public reporting, not from
+  SpaceX. They exist to demonstrate a transparent, versioned assumptions layer,
+  not to assert SpaceX's true internal economics.

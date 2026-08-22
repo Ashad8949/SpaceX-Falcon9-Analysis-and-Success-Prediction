@@ -1,0 +1,58 @@
+name: dbt-docs-pages
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["weekly-pipeline"]
+    types: [completed]
+
+# Publish the dbt-generated lineage graph + data dictionary to GitHub Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Only publish when the pipeline that generated docs succeeded (or on manual run).
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Derive DB_* vars for dbt
+        run: python -m src.ingest.dbt_env >> "$GITHUB_ENV"
+      - name: Generate docs
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: .
+        run: |
+          dbt deps
+          dbt docs generate
+      - name: Assemble static site
+        run: |
+          mkdir -p _site
+          cp dbt/target/index.html dbt/target/manifest.json dbt/target/catalog.json _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

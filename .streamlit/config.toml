@@ -1,0 +1,64 @@
+# Design tokens for the Falcon 9 Analytics dashboard.
+#
+# Colors come from a palette validated for colour-vision deficiency and
+# contrast against BOTH surfaces (see app/theme.py for the run + results).
+# Charts read these same tokens via st.context.theme, so the Plotly layer and
+# the Streamlit chrome never drift apart.
+
+[theme]
+base                = "dark"
+font                = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
+headingFont         = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
+codeFont            = "'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace"
+baseRadius          = "0.5rem"
+buttonRadius        = "0.5rem"
+baseFontSize        = 15
+showWidgetBorder    = true
+
+[theme.light]
+backgroundColor          = "#fcfcfb"
+secondaryBackgroundColor = "#f2f1ed"
+textColor                = "#0b0b0b"
+borderColor              = "#e1e0d9"
+linkColor                = "#1c5cab"
+primaryColor             = "#2a78d6"
+codeBackgroundColor      = "#f2f1ed"
+dataframeHeaderBackgroundColor = "#f2f1ed"
+chartCategoricalColors = [
+  "#2a78d6", "#eb6834", "#1baf7a", "#eda100",
+  "#e87ba4", "#008300", "#4a3aa7", "#e34948",
+]
+chartSequentialColors = [
+  "#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec",
+  "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab",
+]
+
+[theme.sidebar]
+backgroundColor = "#f9f9f7"
+
+[theme.dark]
+backgroundColor          = "#0d0d0d"
+secondaryBackgroundColor = "#1a1a19"
+textColor                = "#ffffff"
+borderColor              = "#2c2c2a"
+linkColor                = "#6da7ec"
+primaryColor             = "#3987e5"
+codeBackgroundColor      = "#1a1a19"
+dataframeHeaderBackgroundColor = "#1a1a19"
+chartCategoricalColors = [
+  "#3987e5", "#d95926", "#199e70", "#c98500",
+  "#d55181", "#008300", "#9085e9", "#e66767",
+]
+chartSequentialColors = [
+  "#0d366b", "#104281", "#184f95", "#1c5cab", "#256abf",
+  "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef",
+]
+
+[theme.dark.sidebar]
+backgroundColor = "#141413"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

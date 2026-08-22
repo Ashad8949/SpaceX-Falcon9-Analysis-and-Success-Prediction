@@ -1,0 +1,62 @@
+name: weekly-pipeline
+on:
+  schedule:
+    - cron: "0 6 * * 1"     # Mondays 06:00 UTC
+  workflow_dispatch:         # lets you demo a run on demand
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      LL2_BASE_URL: https://ll.thespacedevs.com/2.2.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[dev]"
+
+      - name: Derive DB_* vars for dbt
+        run: python -m src.ingest.dbt_env >> "$GITHUB_ENV"
+
+      - name: Bootstrap schemas
+        run: python -m src.ingest.db --init
+
+      - name: Ingest
+        run: |
+          python -m src.ingest.load_launches
+          python -m src.ingest.load_wikipedia
+
+      - name: Transform (dbt build runs the snapshot in DAG order)
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: .
+        run: |
+          dbt deps
+          dbt build --fail-fast
+
+      - name: Retrain + predict + score
+        run: |
+          python -m src.ml.train
+          python -m src.ml.predict
+          python -m src.ml.evaluate
+
+      - name: Generate dbt docs
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: .
+        run: dbt docs generate
+
+      - name: Upload dbt artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-target
+          path: dbt/target/
