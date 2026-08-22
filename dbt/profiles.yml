@@ -1,0 +1,18 @@
+# dbt reads ~/.dbt/profiles.yml by default. In CI we point DBT_PROFILES_DIR at
+# this folder so the connection comes entirely from environment variables and
+# no secret is ever committed.
+#
+# DB_* vars are parsed from DATABASE_URL by the pipeline, or set directly.
+spacex:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('DB_HOST') }}"
+      port: "{{ env_var('DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DB_USER') }}"
+      password: "{{ env_var('DB_PASSWORD') }}"
+      dbname: "{{ env_var('DB_NAME') }}"
+      schema: analytics
+      sslmode: "{{ env_var('DB_SSLMODE', 'require') }}"
+      threads: 4

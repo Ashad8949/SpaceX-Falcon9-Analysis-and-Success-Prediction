@@ -1,0 +1,23 @@
+version: 2
+
+sources:
+  - name: ll2
+    schema: raw
+    description: Raw Launch Library 2 payloads loaded by src/ingest.
+    loaded_at_field: ingested_at
+    freshness:
+      warn_after: { count: 8, period: day }
+      error_after: { count: 21, period: day }
+    tables:
+      - name: launches
+        description: One row per launch; full LL2 JSON in `payload`.
+        columns:
+          - name: launch_id
+            description: LL2 launch uuid.
+            tests: [unique, not_null]
+      - name: launch_net_history
+        description: One row per distinct observed NET per launch; basis for schedule slip.
+        freshness: null  # append-on-change; not every launch moves every week
+      - name: wikipedia_payload_mass
+        description: Payload mass backfill scraped from Wikipedia (pre-2015 gaps).
+        freshness: null  # scraped opportunistically, not on the weekly cadence

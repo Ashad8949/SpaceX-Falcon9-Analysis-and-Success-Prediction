@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: fct_launch
+    description: "One row per launch. Grain — launch_id."
+    columns:
+      - name: launch_id
+        tests: [unique, not_null]
+      - name: launched_at
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              # Falcon 1 debuted 2006-03; LL2 also carries planned launches with
+              # coarse multi-year-out NET placeholders, so the upper bound is loose.
+              min_value: "'2006-01-01'::timestamptz"
+              max_value: "now() + interval '10 years'"
+      - name: landing_success
+        tests:
+          - accepted_values: { values: [true, false], quote: false }
+      - name: booster_flight_seq
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 1
+              max_value: 50
+              row_condition: "booster_flight_seq is not null"
+
+  - name: dim_booster
+    description: "One row per booster (current state). SCD2 history in snapshots."
+    columns:
+      - name: booster_key
+        tests: [unique, not_null]
+      - name: booster_serial
+        tests: [unique, not_null]
+
+  - name: dim_launchpad
+    columns:
+      - name: pad_key
+        tests: [unique, not_null]
+
+  - name: dim_orbit
+    columns:
+      - name: orbit_key
+        tests: [unique, not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+
+  - name: metrics_schedule_slip
+    description: "Per-launch schedule slip from first announced NET to final NET."
+    columns:
+      - name: launch_id
+        tests: [unique, not_null]
+
+  - name: mart_launch_features
+    description: "Model-ready, leakage-safe features. Grain — launch_id."
+    columns:
+      - name: launch_id
+        tests: [unique, not_null]
+      - name: launches_last_90d
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
