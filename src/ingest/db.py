@@ -15,7 +15,14 @@ from src.config import settings
 
 log = logging.getLogger(__name__)
 
-engine = create_engine(settings.sqlalchemy_url, pool_pre_ping=True)
+# connect_timeout bounds the TCP connect. Without it an unreachable host hangs
+# indefinitely rather than raising, which in the dashboard means a blank page
+# forever instead of an error the app can explain.
+engine = create_engine(
+    settings.sqlalchemy_url,
+    pool_pre_ping=True,
+    connect_args={"connect_timeout": 10},
+)
 
 # ON CONFLICT keyed on the LL2 uuid: an unchanged launch is a no-op update,
 # a changed launch (e.g. a slip that moved `net`) refreshes in place.
