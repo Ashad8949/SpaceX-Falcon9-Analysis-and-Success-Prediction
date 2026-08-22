@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import orbit3d
 import orbit_view
 import queries as Q
 import streamlit as st
+import theme as T
 
 
 def render() -> None:
@@ -14,7 +16,7 @@ def render() -> None:
         return
 
     _kpis(df)
-    orbit_view.render_section()
+    _scene()
     orbit_view.render_browser()
 
 
@@ -53,3 +55,15 @@ def _kpis(df) -> None:
         help="Sum of LL2's published vehicle list prices. A price, not a cost, and not "
         "what SpaceX charges itself.",
     )
+
+
+def _scene() -> None:
+    T.section(
+        "Two decades of Falcon, flown",
+        eyebrow="Live scene",
+        body="Press play. Every launch lifts from the pad it actually flew from, releases its "
+        "payload onto the orbit class it actually reached, and the booster meets the fate the "
+        "record says it met — a blue ring for a recovery, a burst for a landing lost. Drag to "
+        "turn the Earth, scroll to close in, hover a payload for its mission.",
+    )
+    orbit3d.render()

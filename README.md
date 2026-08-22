@@ -105,12 +105,22 @@ via `dbt docs generate`.
   number that matters. Reuse is not a pricing lever so much as the thing that
   makes a self-funded constellation affordable — which is why the modelled
   cost-per-kg curve can rise while reuse is obviously working.
-- **The 3D destination view shows orbit classes, not orbits.** LL2 records a
+- **The destination scene shows orbit classes, not orbits.** LL2 records a
   class (LEO/GTO/SSO), never orbital elements — no perigees, no inclinations, no
   TLEs. So no marker is a real satellite position, and the figure says so.
   Radius is the published nominal altitude for the class on a compressed scale,
   latitude sits in the inclination band that class is genuinely flown at, and
-  longitude encodes launch date. Launch sites are at real coordinates.
+  each class is spread across several orbital planes at different right
+  ascensions — a real constellation is, and threading a whole class onto one
+  circle is what makes a shell read as a flat fan. A payload's position along
+  its ring comes from its launch date, and it then travels at a Kepler-scaled
+  rate so inner shells move faster. Colour switches between customer, orbit
+  (a sequential ramp, because altitude is ordered) and mission type (five
+  categories plus Other, with the legend clickable to isolate one). The sun
+  sits at the real seasonal declination for the date on the clock. Launch sites,
+  dates and booster outcomes — recovered, lost, expended — are real. The scene
+  renders in WebGL and pulls one Three.js module from a CDN; if that is blocked
+  it says so and the accompanying table still carries the finding.
 - **Payload mass** is incomplete pre-2015 in LL2; Wikipedia backfill is flagged via
   `source_url`.
 
@@ -145,7 +155,9 @@ app/theme.py           design system: tokens, CSS, Plotly chrome, components
 app/queries.py         every SQL read, cached, in one place
 app/filters.py         the shared year / vehicle filter bar
 app/sites_map.py       the launch-site map and its per-site record panel
-app/orbit_view.py      the 3D destination view and the mission browser
+app/orbit3d.py         the WebGL destination scene (Three.js)
+app/orbit_view.py      the searchable mission browser
+app/assets/            scene template + Natural Earth coastlines (public domain)
 app/page_*.py          one module per page, each exposing render()
 ```
 
