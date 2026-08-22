@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.express as px
 import queries as Q
+import sites_map
 import streamlit as st
 import theme as T
 from filters import empty_guard, launch_filters
@@ -23,6 +24,9 @@ def render() -> None:
     _kpis(scoped)
     _outcome_by_year(scoped, scope)
     _cadence(scoped, scope)
+    # The map is unfiltered on purpose: a site's record is a property of the
+    # site, not of whatever year range happens to be selected above.
+    sites_map.render_section()
     _pads(scope)
 
 
@@ -154,10 +158,11 @@ def _pads(scope: str) -> None:
     if pads.empty:
         return
     T.section(
-        "Three pads carry the whole manifest",
+        "Vandenberg was added when the Florida pads ran out of slots",
         eyebrow="Infrastructure",
-        body="Annual launches by pad. Pad throughput, not vehicle supply, is the "
-        "binding constraint on cadence.",
+        body="The same four sites over time. Pad throughput, not vehicle supply, is the "
+        "binding constraint on cadence — each new step up in launch rate follows a pad "
+        "coming online or returning to service.",
     )
     g = pads.groupby(["year", "pad_name"], as_index=False)["launches"].sum()
     fig = px.area(g, x="year", y="launches", color="pad_name", line_shape="spline")

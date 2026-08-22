@@ -15,7 +15,7 @@ from src.config import settings
 
 log = logging.getLogger(__name__)
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+engine = create_engine(settings.sqlalchemy_url, pool_pre_ping=True)
 
 # ON CONFLICT keyed on the LL2 uuid: an unchanged launch is a no-op update,
 # a changed launch (e.g. a slip that moved `net`) refreshes in place.

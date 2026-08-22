@@ -1,0 +1,29 @@
+# Render blueprint.
+#
+# The service previously ran legacy/spacex_dash_app.py -- the superseded Dash
+# app. This points it at the Streamlit dashboard instead. Either sync this
+# blueprint, or set the same Build/Start commands by hand in the Render
+# dashboard under Settings.
+services:
+  - type: web
+    name: falcon9-analytics
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-dashboard.txt
+    # $PORT is supplied by Render; binding to 0.0.0.0 is required or the health
+    # check never passes.
+    startCommand: >-
+      streamlit run app/streamlit_app.py
+      --server.port $PORT
+      --server.address 0.0.0.0
+      --server.headless true
+    envVars:
+      # Set the value in the Render dashboard, not here -- this file is public.
+      - key: DATABASE_URL
+        sync: false
+      - key: LL2_BASE_URL
+        value: https://lldev.thespacedevs.com/2.2.0
+      - key: MODEL_VERSION
+        value: v0.1.0
+      - key: PYTHON_VERSION
+        value: "3.11"

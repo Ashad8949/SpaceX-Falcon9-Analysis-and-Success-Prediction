@@ -64,6 +64,9 @@ _LIGHT = {
     ],
     "accent": "#2a78d6",
     "accent_soft": "rgba(42,120,214,0.12)",
+    # Landmass fill for the geo map. Distinct from `raised` so land separates
+    # from ocean; `raised` is only ~1 step off `surface` and reads as flat.
+    "map_land": "#eceae3",
     "good": "#0ca30c",
     "warning": "#fab219",
     "critical": "#d03b3b",
@@ -106,6 +109,7 @@ _DARK = {
     ],
     "accent": "#3987e5",
     "accent_soft": "rgba(57,135,229,0.16)",
+    "map_land": "#262623",
     "good": "#0ca30c",
     "warning": "#fab219",
     "critical": "#d03b3b",

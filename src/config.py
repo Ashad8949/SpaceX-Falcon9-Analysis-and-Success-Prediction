@@ -40,5 +40,28 @@ class Settings(BaseSettings):
     # Model registry / versioning tag written into the prediction log.
     model_version: str = "v0.1.0"
 
+    @property
+    def sqlalchemy_url(self) -> str:
+        """`database_url` with an explicit psycopg 3 driver.
+
+        Managed Postgres providers (Neon, Supabase, Render) hand out a bare
+        ``postgresql://`` URL, and some still emit Heroku-style ``postgres://``.
+        SQLAlchemy maps both to **psycopg2**, which this project does not depend
+        on — it ships psycopg 3 — so a clean environment dies at import with
+        ``ModuleNotFoundError: No module named 'psycopg2'``. A machine that
+        happens to have psycopg2 installed for unrelated reasons hides the bug
+        entirely, which is how it reaches deployment.
+
+        Normalising here means the provider's URL can be pasted in verbatim. An
+        explicitly chosen driver is left alone.
+        """
+        url = self.database_url
+        if "+" in url.split("://", 1)[0]:
+            return url
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix) :]
+        return url
+
 
 settings = Settings()
