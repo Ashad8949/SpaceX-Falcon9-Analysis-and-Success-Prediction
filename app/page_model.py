@@ -104,7 +104,7 @@ def _fold_reality(metrics: dict) -> None:
     st.dataframe(
         f[["fold", "Test rows", "Failures in test", "PR-AUC", "Brier", "Recall on failures"]],
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         column_config={
             "fold": st.column_config.TextColumn("Fold", width="small"),
             "Failures in test": st.column_config.NumberColumn(
