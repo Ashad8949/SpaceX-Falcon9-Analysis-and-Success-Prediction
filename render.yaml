@@ -30,5 +30,7 @@ services:
         value: https://lldev.thespacedevs.com/2.2.0
       - key: MODEL_VERSION
         value: v0.1.0
-      - key: PYTHON_VERSION
-        value: "3.11"
+    # Python version is pinned by the .python-version file in the repo root, not
+    # here. The PYTHON_VERSION environment variable requires a fully-qualified
+    # version (3.11.9); .python-version accepts a minor version and tracks the
+    # latest patch, and applies whether or not this blueprint is used.
