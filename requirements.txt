@@ -1,0 +1,11 @@
+# Deployment entry point for hosts that default to `pip install -r requirements.txt`
+# (Render, Heroku, Railway, Streamlit Community Cloud).
+#
+# This deliberately resolves to the DASHBOARD runtime set, not the full project.
+# The web service trains nothing, and the full set drags in SHAP -> numba ->
+# llvmlite, which is the slowest and most memory-hungry part of the install and
+# the usual way a small instance's build dies.
+#
+# For development, or to run the pipeline (`make all`), install the whole
+# project instead:  pip install -e ".[dev]"
+-r requirements-dashboard.txt
