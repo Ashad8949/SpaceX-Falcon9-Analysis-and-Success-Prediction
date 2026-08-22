@@ -110,8 +110,14 @@ via `dbt docs generate`.
   TLEs. So no marker is a real satellite position, and the figure says so.
   Radius is the published nominal altitude for the class on a compressed scale,
   latitude sits in the inclination band that class is genuinely flown at, and
-  a payload's position along its ring comes from its launch date, and it then
-  travels at a Kepler-scaled rate so inner shells move faster. Launch sites,
+  each class is spread across several orbital planes at different right
+  ascensions — a real constellation is, and threading a whole class onto one
+  circle is what makes a shell read as a flat fan. A payload's position along
+  its ring comes from its launch date, and it then travels at a Kepler-scaled
+  rate so inner shells move faster. Colour switches between customer, orbit
+  (a sequential ramp, because altitude is ordered) and mission type (five
+  categories plus Other, with the legend clickable to isolate one). The sun
+  sits at the real seasonal declination for the date on the clock. Launch sites,
   dates and booster outcomes — recovered, lost, expended — are real. The scene
   renders in WebGL and pulls one Three.js module from a CDN; if that is blocked
   it says so and the accompanying table still carries the finding.
