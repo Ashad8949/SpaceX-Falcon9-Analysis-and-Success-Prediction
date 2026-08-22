@@ -28,6 +28,7 @@ st.set_page_config(
 )
 
 import page_economics  # noqa: E402
+import page_missions  # noqa: E402
 import page_model  # noqa: E402
 import page_overview  # noqa: E402
 import page_reusability  # noqa: E402
@@ -112,6 +113,12 @@ PAGES = [
     ),
     st.Page(
         page_economics.render, title="Economics", icon=":material/payments:", url_path="economics"
+    ),
+    st.Page(
+        page_missions.render,
+        title="Missions",
+        icon=":material/satellite_alt:",
+        url_path="missions",
     ),
     st.Page(page_model.render, title="Model", icon=":material/model_training:", url_path="model"),
     st.Page(

@@ -13,7 +13,7 @@ Architecture diagram: [docs/architecture.md](docs/architecture.md)
 
 ## What this answers
 
-The whole platform serves six questions about booster reusability economics:
+The whole platform serves seven questions about booster reusability economics:
 
 | # | Question | Type | Answered in |
 |---|---|---|---|
@@ -23,6 +23,7 @@ The whole platform serves six questions about booster reusability economics:
 | Q4 | What's the probability of success for upcoming launches? | Predictive | `ml.prediction_log` |
 | Q5 | How has implied cost-per-kg to LEO moved as reuse increased? | **Modeled estimate** | `metrics_launch_economics` + `assumptions.yml` |
 | Q6 | How far do launches slip from first announcement to liftoff? | Operational | `metrics_schedule_slip` |
+| Q7 | Who is the customer, and where do the payloads actually go? | Descriptive | `fct_launch` mission fields |
 
 > ⚠️ **On Q5:** SpaceX does not publish internal costs. Every cost figure is a
 > **modeled estimate** built from published list prices and analyst assumptions,
@@ -97,6 +98,19 @@ via `dbt docs generate`.
   is only ~10%, so a reflown launch models at ~$3,608/kg against ~$3,059/kg
   expendable. The saving from reuse is a *margin* story — first stages not built —
   not a price story.
+- **SpaceX is now its own biggest customer.** Starlink went from nothing before
+  2018 to **77% of the manifest**, derived from the mission record rather than
+  assumed. This reframes Q5: when three-quarters of flights carry your own
+  satellites, the price a customer pays per kilogram largely stops being the
+  number that matters. Reuse is not a pricing lever so much as the thing that
+  makes a self-funded constellation affordable — which is why the modelled
+  cost-per-kg curve can rise while reuse is obviously working.
+- **The 3D destination view shows orbit classes, not orbits.** LL2 records a
+  class (LEO/GTO/SSO), never orbital elements — no perigees, no inclinations, no
+  TLEs. So no marker is a real satellite position, and the figure says so.
+  Radius is the published nominal altitude for the class on a compressed scale,
+  latitude sits in the inclination band that class is genuinely flown at, and
+  longitude encodes launch date. Launch sites are at real coordinates.
 - **Payload mass** is incomplete pre-2015 in LL2; Wikipedia backfill is flagged via
   `source_url`.
 
@@ -117,8 +131,8 @@ tests/        pytest for src/
 
 ## Dashboard
 
-Five pages — Overview, Reusability, Economics, Model, Upcoming — with a shared
-design system rather than default Streamlit chrome. Overview carries a launch-site
+Six pages — Overview, Reusability, Economics, Missions, Model, Upcoming — with a
+shared design system rather than default Streamlit chrome. Overview carries a launch-site
 map: four sites, marker area by launch count, a region switch that separates the
 two Florida pads (5.5 km apart, one dot at world scale), and a per-site record
 panel. It uses Plotly's `Scattergeo`, so it needs no tile server, API token or
@@ -131,6 +145,7 @@ app/theme.py           design system: tokens, CSS, Plotly chrome, components
 app/queries.py         every SQL read, cached, in one place
 app/filters.py         the shared year / vehicle filter bar
 app/sites_map.py       the launch-site map and its per-site record panel
+app/orbit_view.py      the 3D destination view and the mission browser
 app/page_*.py          one module per page, each exposing render()
 ```
 

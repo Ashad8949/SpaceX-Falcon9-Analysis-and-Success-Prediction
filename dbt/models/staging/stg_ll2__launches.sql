@@ -20,6 +20,12 @@ flattened as (
         payload -> 'mission' -> 'orbit' ->> 'abbrev'                as orbit_abbrev,
         payload -> 'mission' -> 'orbit' ->> 'name'                  as orbit_name,
         payload -> 'mission' ->> 'type'                             as mission_type,
+        payload -> 'mission' ->> 'description'                      as mission_description,
+        -- LL2 publishes a list price per vehicle CONFIGURATION, not per
+        -- payload. It is a real published figure, unlike the modelled numbers
+        -- in assumptions.yml, but it prices the whole launch.
+        nullif(payload -> 'rocket' -> 'configuration' ->> 'launch_cost', '')::numeric
+                                                                    as launch_cost_usd,
         nullif(payload ->> 'probability', '')::int                  as weather_probability_pct,
         payload ->> 'holdreason'                                    as hold_reason,
         payload ->> 'failreason'                                    as fail_reason,

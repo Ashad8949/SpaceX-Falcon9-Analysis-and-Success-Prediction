@@ -33,6 +33,7 @@ def render() -> None:
     p = _assumption_controls(a)
     _headline(econ, p)
     _cost_per_kg(econ, p)
+    _who_pays()
     _cumulative(econ)
 
 
@@ -222,3 +223,54 @@ def _cumulative(econ: pd.DataFrame) -> None:
     )
     T.style(fig, height=280, y_title="Cumulative reflights", legend=False)
     T.chart(fig, econ, key="ec_cum")
+
+
+def _who_pays() -> None:
+    """The finding that reframes everything above it."""
+    mix = Q.customer_mix()
+    if mix.empty:
+        return
+
+    t = T.tokens()
+    latest = mix.iloc[-1]
+    first_internal = mix[mix["internal"] > 0]["year"].min()
+
+    T.section(
+        "The customer the price applies to is mostly SpaceX",
+        eyebrow="Who pays",
+        body="Falcon launches per year, split by whether the payload belonged to a paying "
+        "customer or to SpaceX itself. Derived from the mission record, not assumed.",
+    )
+
+    fig = px.bar(
+        # Subset before melting: `launches` already exists as a column and
+        # melt refuses to reuse the name.
+        mix[["year", "external", "internal"]].melt(
+            id_vars="year", var_name="customer", value_name="launches"
+        ),
+        x="year",
+        y="launches",
+        color="customer",
+        color_discrete_map={"external": t["categorical"][0], "internal": t["categorical"][3]},
+        category_orders={"customer": ["external", "internal"]},
+    )
+    fig.for_each_trace(
+        lambda tr: tr.update(
+            name={"external": "External customer", "internal": "Starlink (SpaceX's own)"}[tr.name]
+        )
+    )
+    fig.update_traces(hovertemplate="%{y} launches<extra>%{fullData.name}</extra>")
+    T.style(fig, height=330, y_title="Launches per year")
+    T.chart(
+        fig, mix[["year", "launches", "external", "internal", "internal_pct"]], key="ec_customer"
+    )
+
+    T.note(
+        f"<strong>This changes what the page above is measuring.</strong> Starlink went from "
+        f"nothing before {int(first_internal.year)} to <strong>{latest['internal_pct']:.0f}%</strong> "
+        "of the manifest. When three-quarters of your flights carry your own satellites, the "
+        "price a customer pays per kilogram stops being the number that matters — SpaceX is "
+        "largely paying itself. Reuse is not really a pricing lever; it is the thing that makes "
+        "flying your own constellation affordable at all. That is why the cost-per-kg curve "
+        "above can rise while reuse is still obviously working."
+    )
