@@ -1,0 +1,674 @@
+<meta charset="utf-8">
+<style>
+  :root{
+    --ink:#f2f4f8; --ink-2:#9aa4b6; --ink-3:#6b768c;
+    --panel:rgba(10,14,22,.72); --edge:rgba(255,255,255,.10);
+    --ok:#4ea3ff; --star:#ffb547; --lost:#ff6b4a; --sky:#7cc0ff;
+    --mono:"IBM Plex Mono",ui-monospace,"Cascadia Code",Menlo,monospace;
+    --sans:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#04070d;color:var(--ink);
+            font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  #stage{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+
+  .hud{position:fixed;pointer-events:none;z-index:5}
+  .hud *{pointer-events:auto}
+
+  /* ---- top left: clock ------------------------------------------------ */
+  .clock{top:16px;left:18px}
+  .clock .yr{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1;
+             font-variant-numeric:tabular-nums;text-shadow:0 0 26px rgba(124,192,255,.45)}
+  .clock .sub{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);
+              letter-spacing:.16em;text-transform:uppercase;margin-top:5px}
+
+  /* ---- top right: counters -------------------------------------------- */
+  .tally{top:16px;right:18px;text-align:right;display:flex;flex-direction:column;gap:9px}
+  .tally .row{display:flex;align-items:center;justify-content:flex-end;gap:9px}
+  .tally .v{font-family:var(--mono);font-size:17px;font-weight:600;
+            font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+  .tally .k{font-family:var(--mono);font-size:10px;color:var(--ink-3);
+            letter-spacing:.11em;text-transform:uppercase;min-width:104px;text-align:left}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none}
+
+  /* ---- bottom: transport ---------------------------------------------- */
+  .deck{left:50%;transform:translateX(-50%);bottom:16px;width:min(760px,calc(100% - 36px));
+        background:var(--panel);border:1px solid var(--edge);border-radius:13px;
+        backdrop-filter:blur(14px);padding:11px 15px 13px}
+  .deck .top{display:flex;align-items:center;gap:13px}
+  button{font-family:var(--mono);font-size:12px;color:var(--ink);background:rgba(255,255,255,.07);
+         border:1px solid var(--edge);border-radius:8px;padding:7px 13px;cursor:pointer;
+         transition:background .15s,border-color .15s}
+  button:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.24)}
+  button.on{background:rgba(78,163,255,.20);border-color:rgba(78,163,255,.55);color:#cfe6ff}
+  button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:3px;border-radius:3px;
+                    background:rgba(255,255,255,.18);cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;
+    border-radius:50%;background:var(--sky);border:2px solid #06101c;
+    box-shadow:0 0 12px rgba(124,192,255,.75)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;
+    background:var(--sky);border:2px solid #06101c}
+  .ticker{margin-top:9px;font-family:var(--mono);font-size:11px;color:var(--ink-2);
+          height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ticker b{color:var(--ink);font-weight:600}
+
+  /* ---- left: legend + shells ------------------------------------------ */
+  .key{left:18px;bottom:112px;font-family:var(--mono);font-size:10.5px;color:var(--ink-2);
+       display:flex;flex-direction:column;gap:6px}
+  .key .r{display:flex;align-items:center;gap:8px}
+
+  /* ---- detail card ----------------------------------------------------- */
+  .card{right:18px;bottom:112px;width:270px;background:var(--panel);border:1px solid var(--edge);
+        border-radius:12px;backdrop-filter:blur(14px);padding:13px 15px;display:none}
+  .card.show{display:block}
+  .card h3{font-size:14px;margin:0 0 3px;line-height:1.28}
+  .card .meta{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);margin-bottom:8px}
+  .card p{font-size:11.5px;line-height:1.5;color:var(--ink-2);margin:0;
+          max-height:76px;overflow:hidden}
+  .card .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+  .tag{font-family:var(--mono);font-size:9.5px;padding:2.5px 7px;border-radius:20px;
+       border:1px solid var(--edge);color:var(--ink-2)}
+
+  .note{position:fixed;left:18px;top:96px;font-family:var(--mono);font-size:9.5px;
+        color:var(--ink-3);max-width:210px;line-height:1.55;z-index:5}
+  .fail{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:34px;
+        font-family:var(--mono);font-size:13px;color:var(--ink-2);line-height:1.7}
+  @media (max-width:720px){
+    .card{display:none!important}
+    .key{bottom:132px}
+    .clock .yr{font-size:32px}
+    .tally .k{display:none}
+  }
+</style>
+
+<div id="stage"></div>
+
+<div class="hud clock">
+  <div class="yr" id="yr">2006</div>
+  <div class="sub" id="phase">standing by</div>
+</div>
+
+<div class="hud tally">
+  <div class="row"><span class="v" id="c-pay">0</span>
+    <span class="dot" style="background:var(--sky)"></span><span class="k">in orbit</span></div>
+  <div class="row"><span class="v" id="c-rec">0</span>
+    <span class="dot" style="background:var(--ok)"></span><span class="k">boosters landed</span></div>
+  <div class="row"><span class="v" id="c-lost">0</span>
+    <span class="dot" style="background:var(--lost)"></span><span class="k">landings lost</span></div>
+</div>
+
+<div class="note" id="note"></div>
+
+<div class="hud key" id="key"></div>
+
+<div class="hud card" id="card">
+  <h3 id="card-t"></h3>
+  <div class="meta" id="card-m"></div>
+  <p id="card-d"></p>
+  <div class="tags" id="card-g"></div>
+</div>
+
+<div class="hud deck">
+  <div class="top">
+    <button id="play">▶ Play</button>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Timeline">
+    <button id="speed">1×</button>
+    <button id="spin" class="on" title="Auto-rotate">◍</button>
+  </div>
+  <div class="ticker" id="ticker">Press play to fly two decades of Falcon launches.</div>
+</div>
+
+<div class="fail" id="fail">
+  <div>
+    <strong>The 3D view could not load.</strong><br>
+    It needs the Three.js module from jsDelivr, and the network blocked it.<br>
+    Every figure on the other pages works without it.
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+
+<script>
+  // Surface a module-load failure rather than leaving a black rectangle.
+  window.__ok = false;
+  setTimeout(() => { if (!window.__ok) document.getElementById('fail').style.display = 'grid'; }, 7000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const DATA = /*__DATA__*/;
+const LAUNCHES = DATA.launches, SHELLS = DATA.shells, LAND = DATA.land;
+window.__ok = true;
+
+const R_EARTH = 1;
+const TAU = Math.PI * 2;
+const D2R = Math.PI / 180;
+
+/* ------------------------------------------------------------------ *
+ * Earth texture, painted from Natural Earth coastlines. No image file,
+ * so nothing to 404 and nothing to licence.
+ * ------------------------------------------------------------------ */
+function earthTexture() {
+  const W = 4096, H = 2048;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+
+  const ocean = g.createLinearGradient(0, 0, 0, H);
+  ocean.addColorStop(0.00, '#0a1a33');
+  ocean.addColorStop(0.18, '#0d2b52');
+  ocean.addColorStop(0.50, '#12406f');
+  ocean.addColorStop(0.82, '#0d2b52');
+  ocean.addColorStop(1.00, '#0a1a33');
+  g.fillStyle = ocean; g.fillRect(0, 0, W, H);
+
+  // Faint bathymetry so the ocean is not a flat wash.
+  for (let i = 0; i < 900; i++) {
+    const x = Math.random() * W, y = Math.random() * H;
+    const r = 30 + Math.random() * 190;
+    const glow = g.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, 'rgba(90,150,215,0.045)');
+    glow.addColorStop(1, 'rgba(90,150,215,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+
+  const project = ([lon, lat]) => [(lon + 180) / 360 * W, (90 - lat) / 180 * H];
+  const trace = (ring) => {
+    g.beginPath();
+    ring.forEach((pt, i) => { const [x, y] = project(pt); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.closePath();
+  };
+
+  g.fillStyle = '#1d3b2a';
+  LAND.forEach(r => { trace(r); g.fill(); });
+
+  // Interior tint + a lit coastal edge: reads as terrain rather than flat cutouts.
+  g.save(); g.globalCompositeOperation = 'source-atop';
+  const terrain = g.createLinearGradient(0, 0, 0, H);
+  terrain.addColorStop(0.00, '#e9f2f6');
+  terrain.addColorStop(0.13, '#5d7360');
+  terrain.addColorStop(0.30, '#2f4d31');
+  terrain.addColorStop(0.46, '#5b6a34');
+  terrain.addColorStop(0.60, '#33502f');
+  terrain.addColorStop(0.78, '#4a5c38');
+  terrain.addColorStop(0.92, '#dfeaf0');
+  terrain.addColorStop(1.00, '#f2f8fb');
+  g.fillStyle = terrain; g.globalAlpha = 0.9; g.fillRect(0, 0, W, H);
+  g.restore();
+
+  g.strokeStyle = 'rgba(150,205,180,0.42)'; g.lineWidth = 1.6;
+  LAND.forEach(r => { trace(r); g.stroke(); });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/* ------------------------------------------------------------------ */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x04070d, 1);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
+
+const rig = { az: -1.05, el: 0.42, dist: 4.6, tAz: -1.05, tEl: 0.42, tDist: 4.6 };
+
+scene.add(new THREE.AmbientLight(0x9ec3e8, 0.55));
+const sun = new THREE.DirectionalLight(0xfff2e0, 2.5);
+sun.position.set(5, 2.4, 3.6);
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0x5590ff, 0.85);
+rim.position.set(-5, -1.5, -3.5);
+scene.add(rim);
+
+// Earth
+const earth = new THREE.Mesh(
+  new THREE.SphereGeometry(R_EARTH, 128, 96),
+  new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.94, metalness: 0.02 })
+);
+scene.add(earth);
+
+// Atmosphere: fresnel rim, additive so it reads as light not paint.
+const AtmoMat = new THREE.ShaderMaterial({
+  transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+  uniforms: { uColor: { value: new THREE.Color(0x5aa9ff) } },
+  vertexShader: `varying vec3 vN; varying vec3 vP;
+    void main(){ vN = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position,1.0); vP = mv.xyz;
+      gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform vec3 uColor; varying vec3 vN; varying vec3 vP;
+    void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(-vP))), 3.1);
+      gl_FragColor = vec4(uColor, f * 0.95); }`
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(R_EARTH * 1.10, 64, 48), AtmoMat));
+
+// Stars
+(function stars(){
+  const N = 3600, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N);
+  const c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    const th = Math.acos(2 * Math.random() - 1), ph = Math.random() * TAU, r = 46 + Math.random() * 34;
+    pos[i*3]   = r * Math.sin(th) * Math.cos(ph);
+    pos[i*3+1] = r * Math.cos(th);
+    pos[i*3+2] = r * Math.sin(th) * Math.sin(ph);
+    const warm = Math.random();
+    c.setHSL(warm < 0.78 ? 0.58 : 0.09, 0.28, 0.62 + Math.random() * 0.34);
+    col[i*3] = c.r; col[i*3+1] = c.g; col[i*3+2] = c.b;
+    sz[i] = Math.random() < 0.05 ? 2.3 : 0.55 + Math.random() * 0.85;
+  }
+  const gm = new THREE.BufferGeometry();
+  gm.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  gm.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  gm.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+  scene.add(new THREE.Points(gm, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float size; varying vec3 vC;
+      void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = size * 240.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vC;
+      void main(){ float d = length(gl_PointCoord - 0.5);
+        if(d > 0.5) discard;
+        gl_FragColor = vec4(vC, smoothstep(0.5, 0.0, d)); }`,
+    vertexColors: true
+  })));
+})();
+
+/* ---- orbital geometry -------------------------------------------- *
+ * A shell is a real inclined circle. Payloads sit ON it and travel
+ * along it, so the picture and the ring agree with each other.
+ * ------------------------------------------------------------------ */
+const shellOf = {};
+SHELLS.forEach(s => shellOf[s.key] = s);
+
+function orbitPoint(radius, incDeg, theta) {
+  const i = incDeg * D2R;
+  return new THREE.Vector3(
+    radius * Math.cos(theta),
+    radius * Math.sin(theta) * Math.sin(i),
+    radius * Math.sin(theta) * Math.cos(i)
+  );
+}
+
+const ringGroup = new THREE.Group(); scene.add(ringGroup);
+SHELLS.forEach(s => {
+  const pts = [];
+  for (let k = 0; k <= 220; k++) pts.push(orbitPoint(s.radius, s.inclination, k / 220 * TAU));
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: new THREE.Color(s.color), transparent: true, opacity: 0.16 })
+  );
+  line.userData.base = 0.16;
+  ringGroup.add(line);
+  s._line = line;
+});
+
+function latLonToVec(lat, lon, r) {
+  const p = (90 - lat) * D2R, t = (lon + 180) * D2R;
+  return new THREE.Vector3(
+    -r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t)
+  );
+}
+
+// Launch sites
+const siteGroup = new THREE.Group(); scene.add(siteGroup);
+DATA.sites.forEach(s => {
+  const v = latLonToVec(s.lat, s.lon, R_EARTH * 1.004);
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(0.013, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffd27a })
+  );
+  m.position.copy(v); siteGroup.add(m);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowSprite(), color: 0xffc766, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  halo.position.copy(v); halo.scale.setScalar(0.1); siteGroup.add(halo);
+  s._v = v;
+});
+
+function glowSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,255,255,1)');
+  rg.addColorStop(0.22, 'rgba(255,255,255,0.85)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const GLOW = glowSprite();
+
+/* ---- persistent payload cloud ------------------------------------- */
+const MAXP = LAUNCHES.length;
+const pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pSz = new Float32Array(MAXP);
+const payloadState = [];
+const payGeo = new THREE.BufferGeometry();
+payGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+payGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+payGeo.setAttribute('size', new THREE.BufferAttribute(pSz, 1));
+payGeo.setDrawRange(0, 0);
+const payloads = new THREE.Points(payGeo, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+  vertexShader: `attribute float size; varying vec3 vC;
+    void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);
+      gl_PointSize = size * 300.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vC;
+    void main(){ float d = length(gl_PointCoord - 0.5);
+      if(d > 0.5) discard;
+      float a = smoothstep(0.5, 0.06, d);
+      gl_FragColor = vec4(vC, a); }`
+}));
+scene.add(payloads);
+
+/* ---- transient effects -------------------------------------------- */
+const fx = new THREE.Group(); scene.add(fx);
+const live = [];   // ascending vehicles
+const bursts = []; // particle systems
+
+function spawnBurst(at, colorHex, count, power) {
+  const n = count, pos = new Float32Array(n * 3), vel = [];
+  for (let i = 0; i < n; i++) {
+    pos[i*3] = at.x; pos[i*3+1] = at.y; pos[i*3+2] = at.z;
+    const th = Math.acos(2 * Math.random() - 1), ph = Math.random() * TAU;
+    const sp = power * (0.35 + Math.random() * 0.9);
+    vel.push(new THREE.Vector3(
+      sp * Math.sin(th) * Math.cos(ph), sp * Math.cos(th), sp * Math.sin(th) * Math.sin(ph)));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({
+    color: colorHex, size: 0.05, map: GLOW, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+  });
+  const p = new THREE.Points(g, m); fx.add(p);
+  bursts.push({ obj: p, vel, life: 0, max: 1.5 });
+}
+
+function spawnRing(at, colorHex) {
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(0.02, 0.028, 40),
+    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  m.position.copy(at); m.lookAt(0, 0, 0); fx.add(m);
+  bursts.push({ obj: m, ring: true, life: 0, max: 1.15 });
+}
+
+const TRAIL = 26;
+function launch(rec) {
+  const site = DATA.sites[rec.s] || DATA.sites[0];
+  const from = site._v.clone();
+  const shell = shellOf[rec.k] || SHELLS[0];
+  const dest = orbitPoint(shell.radius, shell.inclination, rec.th);
+
+  // Ascent bends downrange rather than going straight up.
+  const mid = from.clone().normalize().multiplyScalar(R_EARTH + (shell.radius - R_EARTH) * 0.42)
+    .add(dest.clone().normalize().multiplyScalar(0.30)).normalize()
+    .multiplyScalar(R_EARTH + (shell.radius - R_EARTH) * 0.55);
+  const curve = new THREE.QuadraticBezierCurve3(from, mid, dest);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 3), 3));
+  const mat = new THREE.LineBasicMaterial({
+    color: 0xffd9a0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+  const trail = new THREE.Line(geo, mat); fx.add(trail);
+
+  const tip = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: 0xfff0c8, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false }));
+  tip.scale.setScalar(0.085); fx.add(tip);
+
+  live.push({ rec, curve, trail, tip, t: 0, dur: 1.55, from, dest, shell, sepDone: false });
+  return rec;
+}
+
+function settle(rec, shell) {
+  const i = payloadState.length;
+  const col = new THREE.Color(rec.c);
+  pCol[i*3] = col.r; pCol[i*3+1] = col.g; pCol[i*3+2] = col.b;
+  pSz[i] = 1.5;
+  payloadState.push({ radius: shell.radius, inc: shell.inclination, theta: rec.th,
+                      rate: shell.rate, rec });
+  payGeo.setDrawRange(0, payloadState.length);
+  payGeo.attributes.color.needsUpdate = true;
+  payGeo.attributes.size.needsUpdate = true;
+}
+
+/* ---- timeline ------------------------------------------------------ */
+const T0 = LAUNCHES[0].t, T1 = LAUNCHES[LAUNCHES.length - 1].t;
+const SPEEDS = [1, 2, 4, 8];
+let speedIx = 0, playing = false, cursor = 0, next = 0, spin = true;
+let nPay = 0, nRec = 0, nLost = 0;
+
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+
+function resetTo(frac) {
+  cursor = frac; next = 0; nPay = nRec = nLost = 0;
+  payloadState.length = 0; payGeo.setDrawRange(0, 0);
+  live.forEach(l => { fx.remove(l.trail); fx.remove(l.tip); });
+  live.length = 0;
+  bursts.forEach(b => fx.remove(b.obj)); bursts.length = 0;
+  const cut = T0 + (T1 - T0) * frac;
+  // Rebuild history instantly rather than replaying it.
+  while (next < LAUNCHES.length && LAUNCHES[next].t <= cut) {
+    const r = LAUNCHES[next];
+    settle(r, shellOf[r.k] || SHELLS[0]);
+    nPay++;
+    if (r.o === 1) nRec++; else if (r.o === 2) nLost++;
+    next++;
+  }
+  syncHud(cut);
+}
+
+function syncHud(ms) {
+  const d = new Date(ms);
+  $('yr').textContent = d.getUTCFullYear();
+  $('phase').textContent = d.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+  $('c-pay').textContent = fmt(nPay);
+  $('c-rec').textContent = fmt(nRec);
+  $('c-lost').textContent = fmt(nLost);
+  $('scrub').value = Math.round(cursor * 1000);
+}
+
+$('play').onclick = () => {
+  playing = !playing;
+  if (playing && cursor >= 1) resetTo(0);
+  $('play').textContent = playing ? '❚❚ Pause' : '▶ Play';
+  $('play').classList.toggle('on', playing);
+};
+$('speed').onclick = () => {
+  speedIx = (speedIx + 1) % SPEEDS.length;
+  $('speed').textContent = SPEEDS[speedIx] + '×';
+};
+$('spin').onclick = () => { spin = !spin; $('spin').classList.toggle('on', spin); };
+$('scrub').oninput = e => { playing = false; $('play').textContent = '▶ Play';
+  $('play').classList.remove('on'); resetTo(e.target.value / 1000); };
+
+// Legend
+$('key').innerHTML = SHELLS.filter(s => s.n > 0).sort((a, b) => a.radius - b.radius)
+  .map(s => `<div class="r"><span class="dot" style="background:${s.color}"></span>
+    ${s.label} · ${fmt(s.n)}</div>`).join('');
+$('note').textContent = DATA.note;
+
+/* ---- pointer ------------------------------------------------------- */
+let drag = false, lx = 0, ly = 0, idle = 0;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; idle = 0; });
+addEventListener('pointerup', () => drag = false);
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  rig.tAz -= (e.clientX - lx) * 0.005;
+  rig.tEl = Math.max(-1.35, Math.min(1.35, rig.tEl + (e.clientY - ly) * 0.005));
+  lx = e.clientX; ly = e.clientY; idle = 0;
+});
+el.addEventListener('wheel', e => {
+  e.preventDefault();
+  rig.tDist = Math.max(1.45, Math.min(9, rig.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
+  idle = 0;
+}, { passive: false });
+
+// Hover: nearest payload in screen space.
+const card = $('card');
+el.addEventListener('pointermove', e => {
+  if (drag || !payloadState.length) return;
+  const r = el.getBoundingClientRect();
+  const mx = (e.clientX - r.left) / r.width * 2 - 1;
+  const my = -((e.clientY - r.top) / r.height) * 2 + 1;
+  let best = null, bd = 0.028;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < payloadState.length; i++) {
+    v.fromBufferAttribute(payGeo.attributes.position, i).project(camera);
+    if (v.z > 1) continue;
+    const d = Math.hypot(v.x - mx, v.y - my);
+    if (d < bd) { bd = d; best = payloadState[i].rec; }
+  }
+  if (!best) { card.classList.remove('show'); return; }
+  card.classList.add('show');
+  $('card-t').textContent = best.n;
+  $('card-m').textContent = new Date(best.t).toISOString().slice(0, 10) + ' · ' + best.kl;
+  $('card-d').textContent = best.d || '';
+  const outcome = ['Expended', 'Booster recovered', 'Booster lost'][best.o] || 'Expended';
+  $('card-g').innerHTML = [best.mt, best.cu, outcome, best.$ ? '$' + best.$ + 'M list' : null]
+    .filter(Boolean).map(t => `<span class="tag">${t}</span>`).join('');
+});
+
+/* ---- loop ---------------------------------------------------------- */
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clock = new THREE.Clock();
+const tmp = new THREE.Vector3();
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  idle += dt;
+
+  if (spin && idle > 2.2) rig.tAz += dt * 0.045;
+  rig.az += (rig.tAz - rig.az) * 0.12;
+  rig.el += (rig.tEl - rig.el) * 0.12;
+  rig.dist += (rig.tDist - rig.dist) * 0.10;
+  camera.position.set(
+    rig.dist * Math.cos(rig.el) * Math.cos(rig.az),
+    rig.dist * Math.sin(rig.el),
+    rig.dist * Math.cos(rig.el) * Math.sin(rig.az));
+  camera.lookAt(0, 0, 0);
+
+  earth.rotation.y += dt * 0.012;
+
+  // advance timeline
+  if (playing) {
+    cursor += dt * 0.017 * SPEEDS[speedIx];
+    if (cursor >= 1) { cursor = 1; playing = false;
+      $('play').textContent = '▶ Play'; $('play').classList.remove('on'); }
+    const cut = T0 + (T1 - T0) * cursor;
+    let fired = 0;
+    while (next < LAUNCHES.length && LAUNCHES[next].t <= cut && fired < 6) {
+      const r = launch(LAUNCHES[next]); next++; fired++;
+      $('ticker').innerHTML = `<b>${r.n}</b> — ${r.kl} · ${r.cu}`;
+    }
+    // If a burst of launches overruns the frame budget, settle the excess.
+    while (next < LAUNCHES.length && LAUNCHES[next].t <= cut) {
+      const r = LAUNCHES[next++];
+      settle(r, shellOf[r.k] || SHELLS[0]); nPay++;
+      if (r.o === 1) nRec++; else if (r.o === 2) nLost++;
+    }
+    syncHud(cut);
+  }
+
+  // ascending vehicles
+  for (let i = live.length - 1; i >= 0; i--) {
+    const L = live[i];
+    L.t += dt / L.dur;
+    const t = Math.min(L.t, 1);
+    const head = L.curve.getPoint(t);
+    L.tip.position.copy(head);
+    L.tip.material.opacity = t < 0.9 ? 1 : 1 - (t - 0.9) / 0.1;
+
+    const arr = L.trail.geometry.attributes.position.array;
+    for (let k = 0; k < TRAIL; k++) {
+      const tt = Math.max(0, t - k / TRAIL * 0.16);
+      L.curve.getPoint(tt, tmp);
+      arr[k*3] = tmp.x; arr[k*3+1] = tmp.y; arr[k*3+2] = tmp.z;
+    }
+    L.trail.geometry.attributes.position.needsUpdate = true;
+    L.trail.material.opacity = 0.9 * (1 - t * 0.55);
+
+    // Stage separation: the booster's fate is decided on the way down.
+    if (!L.sepDone && t > 0.52) {
+      L.sepDone = true;
+      const sepAt = L.curve.getPoint(0.52);
+      if (L.rec.o === 1) spawnRing(L.from.clone().multiplyScalar(1.01), 0x4ea3ff);
+      else if (L.rec.o === 2) spawnBurst(sepAt, 0xff6b4a, 46, 0.55);
+    }
+
+    if (t >= 1) {
+      settle(L.rec, L.shell); nPay++;
+      if (L.rec.o === 1) nRec++; else if (L.rec.o === 2) nLost++;
+      spawnRing(L.dest, L.rec.c);
+      const s = L.shell._line; s.material.opacity = 0.55;
+      fx.remove(L.trail); fx.remove(L.tip);
+      L.trail.geometry.dispose(); L.trail.material.dispose();
+      live.splice(i, 1);
+    }
+  }
+
+  // rings relax back to resting brightness
+  SHELLS.forEach(s => {
+    const m = s._line.material;
+    if (m.opacity > s._line.userData.base) m.opacity = Math.max(s._line.userData.base, m.opacity - dt * 0.5);
+  });
+
+  // bursts
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    b.life += dt;
+    const k = b.life / b.max;
+    if (k >= 1) { fx.remove(b.obj); bursts.splice(i, 1); continue; }
+    if (b.ring) {
+      b.obj.scale.setScalar(1 + k * 9);
+      b.obj.material.opacity = 0.95 * (1 - k);
+    } else {
+      const arr = b.obj.geometry.attributes.position.array;
+      for (let j = 0; j < b.vel.length; j++) {
+        arr[j*3]   += b.vel[j].x * dt;
+        arr[j*3+1] += b.vel[j].y * dt;
+        arr[j*3+2] += b.vel[j].z * dt;
+        b.vel[j].multiplyScalar(0.965);
+      }
+      b.obj.geometry.attributes.position.needsUpdate = true;
+      b.obj.material.opacity = 1 - k;
+      b.obj.material.size = 0.05 * (1 - k * 0.55);
+    }
+  }
+
+  // payloads travel their orbits — inner shells faster, as Kepler requires
+  if (payloadState.length) {
+    const arr = payGeo.attributes.position.array;
+    for (let i = 0; i < payloadState.length; i++) {
+      const p = payloadState[i];
+      p.theta += dt * p.rate * 0.35;
+      const v = orbitPoint(p.radius, p.inc, p.theta);
+      arr[i*3] = v.x; arr[i*3+1] = v.y; arr[i*3+2] = v.z;
+    }
+    payGeo.attributes.position.needsUpdate = true;
+  }
+
+  renderer.render(scene, camera);
+}
+resetTo(0);
+tick();
+</script>
