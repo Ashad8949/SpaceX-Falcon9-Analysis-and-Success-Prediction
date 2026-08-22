@@ -48,7 +48,7 @@ def _manifest() -> None:
     st.dataframe(
         view,
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         column_config={
             "scheduled_net": st.column_config.DatetimeColumn(
                 "Scheduled (NET)", format="YYYY-MM-DD HH:mm", width="medium"
@@ -106,7 +106,7 @@ def _slip() -> None:
             "GitHub Actions run accumulates them."
         )
         if not df.empty:
-            st.dataframe(df, hide_index=True, use_container_width=True)
+            st.dataframe(df, hide_index=True, width="stretch")
         return
 
     t = T.tokens()

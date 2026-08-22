@@ -354,7 +354,7 @@ def chart(
     The table is not decoration: it is the documented relief for the light
     theme's sub-3:1 chart colours, so it ships with every figure.
     """
-    st.plotly_chart(fig, use_container_width=True, key=key, config={"displayModeBar": False})
+    st.plotly_chart(fig, width="stretch", key=key, config={"displayModeBar": False})
     if data is not None and not data.empty:
         with st.expander(table_label):
-            st.dataframe(data, use_container_width=True, hide_index=True)
+            st.dataframe(data, width="stretch", hide_index=True)
