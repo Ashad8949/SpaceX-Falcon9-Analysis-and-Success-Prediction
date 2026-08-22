@@ -1,17 +1,147 @@
-#SpaceX-Falcon9-Success-Prediction
- In this project we will predict if the Spacex Falcon 9 first stage will land successfully. Therefore if we can determine if the first stage will land, we can determine the cost of a launch.
- <img src=" https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTgJ4GsRcYLgIc7iEckg6UAecBgAM-78E-BhGhAVUtm&s">
- 
- <a href="https://spacex-a3vh.onrender.com" target="_blank">Dashboard</a>
+# Falcon 9 Analytics Platform
 
-- This is the final project of IBM Data Science Professional Certification Program 
-- In this Project we need to complete following tasks
-  - Data Collection with API
-  - Data collection with Web Scraping
-  - Data Wrangling
-  - Exploratory Analysis using Pandas and Matplotlib
-  - Exploratory Analysis using SQL
-  - Build an Interactive Visual Analytics with Folium
-  - Build an Interactive Dashboard with Plotly Dash
-  - Complete the Machine Learning Prediction
-  - Present Your Data-Driven Insights
+Automated pipeline tracking SpaceX booster **reusability economics** — from raw
+API to a self-scoring prediction log.
+
+**Refreshes weekly · Star-schema warehouse · Honest ML with a live track record**
+
+[Dashboard](https://spacex-a3vh.onrender.com) · dbt docs (GitHub Pages) · see `.github/workflows` for CI + scheduled-run status
+
+Architecture diagram: [docs/architecture.md](docs/architecture.md)
+
+---
+
+## What this answers
+
+The whole platform serves six questions about booster reusability economics:
+
+| # | Question | Type | Answered in |
+|---|---|---|---|
+| Q1 | How has booster turnaround time (days between flights) trended? | Descriptive | `metrics_reusability_monthly` |
+| Q2 | How many flights does a booster achieve before retirement, by block? | Descriptive | `dim_booster` + snapshot |
+| Q3 | Which factors predict a landing failure? | Diagnostic | `src/ml` + SHAP |
+| Q4 | What's the probability of success for upcoming launches? | Predictive | `ml.prediction_log` |
+| Q5 | How has implied cost-per-kg to LEO moved as reuse increased? | **Modeled estimate** | `metrics_launch_economics` + `assumptions.yml` |
+| Q6 | How far do launches slip from first announcement to liftoff? | Operational | `metrics_schedule_slip` |
+
+> ⚠️ **On Q5:** SpaceX does not publish internal costs. Every cost figure is a
+> **modeled estimate** built from published list prices and analyst assumptions,
+> stated openly in [`assumptions.yml`](assumptions.yml) and labeled as such in the
+> dashboard. It is not a SpaceX number.
+
+## Architecture
+
+Launch Library 2 + Wikipedia → **Postgres (raw JSONB)** → **dbt**
+(staging → intermediate → marts, plus SCD2 snapshots) → **scikit-learn + LightGBM**
+→ **Streamlit / Power BI**. Orchestrated by **GitHub Actions**, weekly. Full diagram
+in [docs/architecture.md](docs/architecture.md).
+
+Deliberately *not* used: Kafka, Spark, Airflow, Kubernetes — a few-thousand-row
+dataset doesn't warrant them.
+
+## Quickstart
+
+```bash
+git clone <repo> && cd spacex-analytics
+python -m venv .venv && . .venv/Scripts/activate   # or source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env        # fill in DATABASE_URL (free Postgres on Neon/Supabase)
+
+make all                    # schema → ingest → dbt build → train → predict → score
+streamlit run app/streamlit_app.py
+```
+
+`make all` reproducing the entire project from an empty database is the point.
+
+Individual stages: `make schema | ingest | transform | train | predict`.
+Develop ingestion against the cached `lldev` endpoint (default in `.env.example`);
+point `LL2_BASE_URL` at `ll.thespacedevs.com` for production.
+
+## Data model
+
+Star schema — `fct_launch`, `int_booster_flights`, `dim_booster` (SCD2 history via
+snapshot), `dim_launchpad`, `dim_orbit`, `dim_date`, plus metric marts. Full
+dictionary in [docs/data_dictionary.md](docs/data_dictionary.md); browsable lineage
+via `dbt docs generate`.
+
+## Methodology & limitations
+
+- **Chronological validation only.** Random `train_test_split` leaks the future;
+  every CV fold trains on the past and tests on the future (`TimeSeriesSplit`).
+- **Severe class imbalance — and we report where that leaves us.** Only **16 of 657**
+  landing attempts failed (a 2.4% base rate), so a constant "success" prediction
+  scores ~98% accuracy while providing zero value. Accuracy is therefore not
+  reported anywhere. But the honest finding goes further than "use PR-AUC instead":
+  chronological splitting puts nearly all the failures in the earliest folds, so
+  **4 of 5 CV folds contain zero failures** and their PR-AUC of 1.000 means
+  "nothing to get wrong", not "perfect". Recall on failures is **0.00 in every
+  fold** — the model never flags a landing that goes on to fail. What survives is
+  the **Brier score** (0.0022), because it grades the probability rather than the
+  ranking. The Model page leads with this rather than burying it. The oft-cited
+  83.3% from the original IBM capstone is an artifact of an 18-row test set
+  (95% CI ≈ 59–96%); reporting a degenerate PR-AUC instead would be the same
+  mistake in a newer costume.
+- **The dominant feature is a clock.** SHAP puts `days_since_program_start` first
+  by a wide margin — the model is mostly learning "later launches succeed". True,
+  unsurprising, and not transferable to a new vehicle.
+- **Live track record.** `ml.prediction_log` scores launches that occur *after* the
+  model was trained — genuine out-of-sample performance, not a re-run of a split.
+  It currently holds 24 pending predictions and **0 graded**, so there is no
+  out-of-sample claim yet and the Model page does not make one; the calibration
+  curve appears once the logged launches have actually flown.
+- **Modeled cost figures** are estimates from `assumptions.yml`, labeled everywhere,
+  and adjustable live on the Economics page so a reader can test how much the
+  conclusion depends on them. On the default assumptions they produce a result worth
+  stating plainly: **reuse does not lower the customer's price per kilogram.**
+  Recovering the booster costs ~24% of LEO capacity while the flight-proven discount
+  is only ~10%, so a reflown launch models at ~$3,608/kg against ~$3,059/kg
+  expendable. The saving from reuse is a *margin* story — first stages not built —
+  not a price story.
+- **Payload mass** is incomplete pre-2015 in LL2; Wikipedia backfill is flagged via
+  `source_url`.
+
+## Repo tour
+
+```
+src/ingest/   LL2 client, idempotent upsert, loaders, DDL bootstrap
+src/ml/       leakage-safe features, chronological training, predict, self-score
+dbt/          staging → intermediate → marts, snapshots, singular + generic tests
+app/          Streamlit dashboard — see below
+sql/          warehouse bootstrap DDL
+docs/         architecture, data dictionary, implementation guide, presentation
+notebooks/    original capstone notebooks — exploration ONLY
+legacy/       superseded Dash app + static CSVs
+tests/        pytest for src/
+.streamlit/   theme tokens (light + dark palettes, chart colours, type)
+```
+
+## Dashboard
+
+Five pages — Overview, Reusability, Economics, Model, Upcoming — with a shared
+design system rather than default Streamlit chrome:
+
+```
+app/streamlit_app.py   entry: page config, masthead, navigation
+app/theme.py           design system: tokens, CSS, Plotly chrome, components
+app/queries.py         every SQL read, cached, in one place
+app/filters.py         the shared year / vehicle filter bar
+app/page_*.py          one module per page, each exposing render()
+```
+
+Two conventions worth knowing before editing it:
+
+- **Chart titles state the finding, not the axes** — "Turnaround compressed from
+  months to weeks", never "Turnaround by month". If the data stops supporting the
+  title, the title changes.
+- **Colours are validated, not chosen.** The categorical palette and the
+  landing-outcome trio were run through a colour-vision-deficiency and contrast
+  validator against both the light (`#fcfcfb`) and dark (`#0d0d0d`) surfaces; the
+  results are recorded in the `app/theme.py` docstring. Light mode has two slots
+  below 3:1 contrast, which is why every chart ships a "Show the numbers" table
+  underneath it — that table is the accessibility relief, not decoration.
+
+## Status
+
+This repo is a rebuild of the IBM Data Science capstone into a scheduled, tested,
+documented analytics platform. See [docs/implementation-guide.md](docs/implementation-guide.md)
+for the full phased plan and rationale.
