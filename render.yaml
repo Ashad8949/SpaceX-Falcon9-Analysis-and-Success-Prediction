@@ -1,12 +1,17 @@
 # Render blueprint.
 #
-# The service previously ran legacy/spacex_dash_app.py -- the superseded Dash
-# app. This points it at the Streamlit dashboard instead. Either sync this
-# blueprint, or set the same Build/Start commands by hand in the Render
-# dashboard under Settings.
+# `name` MUST match the existing Render service. Render adopts a service whose
+# name already exists and applies this configuration to it; a mismatched name
+# creates a second service instead and leaves the broken one running. The live
+# service is called "spacex", so that is the name here -- not a prettier one.
+#
+# The service was created by hand, before this file existed, and still runs the
+# superseded Dash app from legacy/. Applying this blueprint (Dashboard ->
+# Blueprints -> New Blueprint Instance, pointed at this repo) repoints it at the
+# Streamlit dashboard without hunting through the settings UI.
 services:
   - type: web
-    name: falcon9-analytics
+    name: spacex
     runtime: python
     plan: free
     buildCommand: pip install -r requirements-dashboard.txt
