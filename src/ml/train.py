@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
@@ -79,9 +79,7 @@ def _persist_shap(final_model, X: pd.DataFrame, trained_at: str) -> None:
                 "mean_abs_shap": mean_abs,
             }
         )
-        rows.to_sql(
-            "feature_importance", engine, schema="ml", if_exists="append", index=False
-        )
+        rows.to_sql("feature_importance", engine, schema="ml", if_exists="append", index=False)
         log.info("Persisted SHAP importance for %d features", len(rows))
     except Exception as exc:  # noqa: BLE001 — explainability is optional
         log.warning("Skipping SHAP persistence: %s", exc)
@@ -99,7 +97,7 @@ def main() -> None:
     _y_cache["y"] = y
 
     folds = _cross_validate(X, y)
-    trained_at = datetime.now(timezone.utc).isoformat()
+    trained_at = datetime.now(UTC).isoformat()
     metrics = {
         "folds": folds,
         "pr_auc_mean": float(np.mean([f["pr_auc"] for f in folds])),

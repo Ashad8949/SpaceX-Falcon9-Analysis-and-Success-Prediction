@@ -202,6 +202,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_excep
 
 log = logging.getLogger(__name__)
 
+
 class LL2Client:
     def __init__(self, base_url: str, page_size: int = 100, pause: float = 2.0):
         self.base_url = base_url.rstrip("/")
@@ -234,7 +235,7 @@ class LL2Client:
         while url:
             payload = self._get(url, params=params)
             yield from payload["results"]
-            url, params = payload.get("next"), None   # `next` carries its own querystring
+            url, params = payload.get("next"), None  # `next` carries its own querystring
             if url:
                 time.sleep(self.pause)
 ```
@@ -287,21 +288,28 @@ from src.ingest.ll2_client import LL2Client
 from src.ingest.db import engine, UPSERT
 from src.config import settings
 
+
 def run() -> int:
     client = LL2Client(settings.ll2_base_url)
     n = 0
     with engine.begin() as conn:
         for launch in client.iter_launches(search="Falcon"):
-            conn.execute(UPSERT, {
-                "launch_id": launch["id"],
-                "net": launch.get("net"),
-                "status_id": (launch.get("status") or {}).get("id"),
-                "rocket_config": ((launch.get("rocket") or {}).get("configuration") or {}).get("full_name"),
-                "payload": json.dumps(launch),
-            })
+            conn.execute(
+                UPSERT,
+                {
+                    "launch_id": launch["id"],
+                    "net": launch.get("net"),
+                    "status_id": (launch.get("status") or {}).get("id"),
+                    "rocket_config": ((launch.get("rocket") or {}).get("configuration") or {}).get(
+                        "full_name"
+                    ),
+                    "payload": json.dumps(launch),
+                },
+            )
             n += 1
     logging.info("Upserted %d launches", n)
     return n
+
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
@@ -315,8 +323,11 @@ if __name__ == "__main__":
 ```python
 # tests/test_ingest.py
 def test_upsert_is_idempotent(pg_test_db):
-    load_launches.run(); first = count_rows("raw.launches")
-    load_launches.run(); assert count_rows("raw.launches") == first
+    load_launches.run()
+    first = count_rows("raw.launches")
+    load_launches.run()
+    assert count_rows("raw.launches") == first
+
 
 def test_parse_handles_missing_launcher_stage(sample_payload_no_stage):
     # Early launches and some providers have no launcher_stage — must not KeyError
@@ -640,24 +651,29 @@ import pandas as pd
 from src.ingest.db import engine
 
 FEATURES = [
-    "booster_flight_seq",       # reuse count at time of flight
+    "booster_flight_seq",  # reuse count at time of flight
     "days_since_prev_flight",
     "payload_mass_kg",
     "orbit_abbrev",
     "pad_name",
-    "landing_type",             # ASDS vs RTLS — materially different difficulty
+    "landing_type",  # ASDS vs RTLS — materially different difficulty
     "booster_block",
-    "days_since_program_start", # proxy for accumulated org experience
-    "launches_last_90d",        # cadence pressure
+    "days_since_program_start",  # proxy for accumulated org experience
+    "launches_last_90d",  # cadence pressure
 ]
 
+
 def load_training_frame() -> pd.DataFrame:
-    return pd.read_sql("""
+    return pd.read_sql(
+        """
         select *
         from analytics_marts.mart_launch_features
         where is_completed and landing_attempted
         order by launched_at
-    """, engine, parse_dates=["launched_at"])
+    """,
+        engine,
+        parse_dates=["launched_at"],
+    )
 ```
 
 **Leakage rules, non-negotiable:**
@@ -686,18 +702,37 @@ from src.ml.features import load_training_frame, FEATURES
 CAT = ["orbit_abbrev", "pad_name", "landing_type", "booster_block"]
 NUM = [f for f in FEATURES if f not in CAT]
 
+
 def build_pipeline() -> Pipeline:
-    pre = ColumnTransformer([
-        ("num", Pipeline([("imp", SimpleImputer(strategy="median")),
-                          ("sc",  StandardScaler())]), NUM),
-        ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")),
-                          ("oh",  OneHotEncoder(handle_unknown="ignore", min_frequency=3))]), CAT),
-    ])
+    pre = ColumnTransformer(
+        [
+            (
+                "num",
+                Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]),
+                NUM,
+            ),
+            (
+                "cat",
+                Pipeline(
+                    [
+                        ("imp", SimpleImputer(strategy="most_frequent")),
+                        ("oh", OneHotEncoder(handle_unknown="ignore", min_frequency=3)),
+                    ]
+                ),
+                CAT,
+            ),
+        ]
+    )
     clf = LGBMClassifier(
-        n_estimators=400, learning_rate=0.03, num_leaves=15,
-        min_child_samples=10, class_weight="balanced", random_state=42,
+        n_estimators=400,
+        learning_rate=0.03,
+        num_leaves=15,
+        min_child_samples=10,
+        class_weight="balanced",
+        random_state=42,
     )
     return Pipeline([("pre", pre), ("clf", clf)])
+
 
 def main() -> None:
     df = load_training_frame()
@@ -708,30 +743,37 @@ def main() -> None:
     for tr, te in TimeSeriesSplit(n_splits=5).split(X):
         p = build_pipeline().fit(X.iloc[tr], y.iloc[tr])
         prob = p.predict_proba(X.iloc[te])[:, 1]
-        folds.append({
-            "pr_auc":         average_precision_score(y.iloc[te], prob),
-            "brier":          brier_score_loss(y.iloc[te], prob),
-            "recall_failure": recall_score(y.iloc[te], (prob > 0.5).astype(int), pos_label=0, zero_division=0),
-            "n_test":         int(len(te)),
-            "n_failures":     int((y.iloc[te] == 0).sum()),
-        })
+        folds.append(
+            {
+                "pr_auc": average_precision_score(y.iloc[te], prob),
+                "brier": brier_score_loss(y.iloc[te], prob),
+                "recall_failure": recall_score(
+                    y.iloc[te], (prob > 0.5).astype(int), pos_label=0, zero_division=0
+                ),
+                "n_test": int(len(te)),
+                "n_failures": int((y.iloc[te] == 0).sum()),
+            }
+        )
 
     metrics = {
         "folds": folds,
         "pr_auc_mean": float(np.mean([f["pr_auc"] for f in folds])),
-        "pr_auc_std":  float(np.std([f["pr_auc"] for f in folds])),
-        "brier_mean":  float(np.mean([f["brier"] for f in folds])),
-        "trained_at":  datetime.utcnow().isoformat(),
-        "n_train":     int(len(X)),
+        "pr_auc_std": float(np.std([f["pr_auc"] for f in folds])),
+        "brier_mean": float(np.mean([f["brier"] for f in folds])),
+        "trained_at": datetime.utcnow().isoformat(),
+        "n_train": int(len(X)),
     }
 
     # Final model, calibrated — the dashboard shows probabilities, so they must mean something.
-    final = CalibratedClassifierCV(build_pipeline(), method="isotonic", cv=TimeSeriesSplit(n_splits=5))
+    final = CalibratedClassifierCV(
+        build_pipeline(), method="isotonic", cv=TimeSeriesSplit(n_splits=5)
+    )
     final.fit(X, y)
 
     joblib.dump(final, "models/landing_model.joblib")
     with open("models/metrics.json", "w") as f:
         json.dump(metrics, f, indent=2)
+
 
 if __name__ == "__main__":
     main()
@@ -787,9 +829,11 @@ from src.ingest.db import engine
 
 st.set_page_config(page_title="Falcon 9 Analytics", layout="wide")
 
+
 @st.cache_data(ttl=3600)
 def q(sql: str) -> pd.DataFrame:
     return pd.read_sql(sql, engine)
+
 
 m = q("select * from analytics_marts.metrics_reusability_monthly")
 c1, c2, c3 = st.columns(3)
@@ -798,8 +842,7 @@ c2.metric("Landing success (12mo)", f"{m.tail(12).landing_success_pct.mean():.1f
 c3.metric("Avg turnaround", f"{m.tail(12).avg_turnaround_days.mean():.0f} d")
 
 st.plotly_chart(
-    px.line(m, x="month", y="avg_turnaround_days",
-            title="Booster turnaround time is compressing"),
+    px.line(m, x="month", y="avg_turnaround_days", title="Booster turnaround time is compressing"),
     use_container_width=True,
 )
 ```

@@ -45,11 +45,22 @@ _LIGHT = {
     "axis": "#c3c2b7",
     "border": "rgba(11,11,11,0.10)",
     "categorical": [
-        "#2a78d6", "#eb6834", "#1baf7a", "#eda100",
-        "#e87ba4", "#008300", "#4a3aa7", "#e34948",
+        "#2a78d6",
+        "#eb6834",
+        "#1baf7a",
+        "#eda100",
+        "#e87ba4",
+        "#008300",
+        "#4a3aa7",
+        "#e34948",
     ],
     "sequential": [
-        "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#104281",
+        "#cde2fb",
+        "#9ec5f4",
+        "#6da7ec",
+        "#3987e5",
+        "#256abf",
+        "#104281",
     ],
     "accent": "#2a78d6",
     "accent_soft": "rgba(42,120,214,0.12)",
@@ -76,11 +87,22 @@ _DARK = {
     "axis": "#383835",
     "border": "rgba(255,255,255,0.10)",
     "categorical": [
-        "#3987e5", "#d95926", "#199e70", "#c98500",
-        "#d55181", "#008300", "#9085e9", "#e66767",
+        "#3987e5",
+        "#d95926",
+        "#199e70",
+        "#c98500",
+        "#d55181",
+        "#008300",
+        "#9085e9",
+        "#e66767",
     ],
     "sequential": [
-        "#104281", "#1c5cab", "#2a78d6", "#3987e5", "#5598e7", "#86b6ef",
+        "#104281",
+        "#1c5cab",
+        "#2a78d6",
+        "#3987e5",
+        "#5598e7",
+        "#86b6ef",
     ],
     "accent": "#3987e5",
     "accent_soft": "rgba(57,135,229,0.16)",
@@ -192,14 +214,17 @@ div[data-testid="stDataFrame"] {{ font-variant-numeric: tabular-nums; }}
 
 def apply_page_chrome() -> None:
     """Inject the stylesheet. Safe to call on every rerun."""
-    st.markdown(_CSS.format(**{k: v for k, v in tokens().items() if isinstance(v, str)}),
-                unsafe_allow_html=True)
+    st.markdown(
+        _CSS.format(**{k: v for k, v in tokens().items() if isinstance(v, str)}),
+        unsafe_allow_html=True,
+    )
 
 
 def masthead(subtitle: str, pills: list[tuple[str, str]] | None = None) -> None:
     """Product title bar. `pills` are (label, kind) where kind is ''|'live'|'est'."""
     chips = "".join(
-        f'<span class="f9-pill f9-{kind}">{label}</span>' if kind
+        f'<span class="f9-pill f9-{kind}">{label}</span>'
+        if kind
         else f'<span class="f9-pill">{label}</span>'
         for label, kind in (pills or [])
     )
@@ -230,8 +255,7 @@ def note(text: str, caveat: bool = False) -> None:
     everything between them, which is a real hazard on a page full of prices.
     """
     st.markdown(
-        f'<div class="f9-note{" f9-caveat" if caveat else ""}">'
-        f'{text.replace("$", "&#36;")}</div>',
+        f'<div class="f9-note{" f9-caveat" if caveat else ""}">{text.replace("$", "&#36;")}</div>',
         unsafe_allow_html=True,
     )
 
@@ -239,6 +263,7 @@ def note(text: str, caveat: bool = False) -> None:
 # --------------------------------------------------------------------------- #
 # Chart layer
 # --------------------------------------------------------------------------- #
+
 
 def style(
     fig: go.Figure,
@@ -266,8 +291,10 @@ def style(
         showlegend=legend,
         legend={
             "orientation": "h",
-            "yanchor": "bottom", "y": 1.02,
-            "xanchor": "left", "x": 0,
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
             "title": {"text": ""},
             "font": {"size": 11, "color": t["ink_secondary"]},
         },
@@ -289,10 +316,8 @@ def style(
         "title": {"font": {"size": 11, "color": t["ink_muted"]}},
         "automargin": True,
     }
-    fig.update_yaxes(**axis, title_text=y_title,
-                     ticksuffix="%" if percent else None)
-    fig.update_xaxes(**{**axis, "showgrid": False, "showline": True},
-                     title_text=x_title)
+    fig.update_yaxes(**axis, title_text=y_title, ticksuffix="%" if percent else None)
+    fig.update_xaxes(**{**axis, "showgrid": False, "showline": True}, title_text=x_title)
 
     for tr in fig.data:
         kind = tr.type
@@ -305,22 +330,31 @@ def style(
 
     # Crosshair for continuous series, per-mark for discrete ones.
     if any(tr.type == "scatter" for tr in fig.data):
-        fig.update_layout(hovermode="x unified",
-                          xaxis={"showspikes": True, "spikemode": "across",
-                                 "spikethickness": 1, "spikedash": "dot",
-                                 "spikecolor": t["axis"]})
+        fig.update_layout(
+            hovermode="x unified",
+            xaxis={
+                "showspikes": True,
+                "spikemode": "across",
+                "spikethickness": 1,
+                "spikedash": "dot",
+                "spikecolor": t["axis"],
+            },
+        )
     return fig
 
 
-def chart(fig: go.Figure, data: pd.DataFrame | None = None, key: str | None = None,
-          table_label: str = "Show the numbers") -> None:
+def chart(
+    fig: go.Figure,
+    data: pd.DataFrame | None = None,
+    key: str | None = None,
+    table_label: str = "Show the numbers",
+) -> None:
     """Render a figure plus its table view.
 
     The table is not decoration: it is the documented relief for the light
     theme's sub-3:1 chart colours, so it ships with every figure.
     """
-    st.plotly_chart(fig, use_container_width=True, key=key,
-                    config={"displayModeBar": False})
+    st.plotly_chart(fig, use_container_width=True, key=key, config={"displayModeBar": False})
     if data is not None and not data.empty:
         with st.expander(table_label):
             st.dataframe(data, use_container_width=True, hide_index=True)

@@ -34,6 +34,7 @@ def render() -> None:
 
 # --------------------------------------------------------------------------- #
 
+
 def _base_rate(launches: pd.DataFrame, metrics: dict) -> None:
     attempts = launches[launches["landing_attempted"].fillna(False)]
     n_att = len(attempts)
@@ -42,14 +43,23 @@ def _base_rate(launches: pd.DataFrame, metrics: dict) -> None:
 
     c = st.columns(4, gap="small")
     c[0].metric("Landing attempts", f"{n_att:,}", help="The supervised set.")
-    c[1].metric("Failures to learn from", f"{n_fail:,}",
-                help="The positive class. Everything the model could know about failure "
-                     "comes from these rows.")
-    c[2].metric("Failure base rate", f"{rate:.1f}%",
-                help="Predicting 'success' every time is right this often minus 100.")
-    c[3].metric("Training rows", f"{metrics.get('n_train', 0):,}",
-                help=f"Model {metrics.get('model_version', '—')}, "
-                     f"trained {str(metrics.get('trained_at', ''))[:10]}.")
+    c[1].metric(
+        "Failures to learn from",
+        f"{n_fail:,}",
+        help="The positive class. Everything the model could know about failure "
+        "comes from these rows.",
+    )
+    c[2].metric(
+        "Failure base rate",
+        f"{rate:.1f}%",
+        help="Predicting 'success' every time is right this often minus 100.",
+    )
+    c[3].metric(
+        "Training rows",
+        f"{metrics.get('n_train', 0):,}",
+        help=f"Model {metrics.get('model_version', '—')}, "
+        f"trained {str(metrics.get('trained_at', ''))[:10]}.",
+    )
 
     T.note(
         f"<strong>Read this before the scores.</strong> Only {n_fail} of {n_att:,} landing "
@@ -71,29 +81,35 @@ def _fold_reality(metrics: dict) -> None:
         "The cross-validation folds barely contain a failure",
         eyebrow="Validation",
         body="Rolling-origin splits: every fold trains on the past and tests on the future, "
-             "which is the right design. But chronological splitting concentrates the failures "
-             "in the earliest folds, so the later test windows have almost no positive class "
-             "left to score against.",
+        "which is the right design. But chronological splitting concentrates the failures "
+        "in the earliest folds, so the later test windows have almost no positive class "
+        "left to score against.",
     )
 
     f = pd.DataFrame(folds)
     f.insert(0, "fold", [f"Fold {i + 1}" for i in range(len(f))])
-    f = f.rename(columns={
-        "n_test": "Test rows", "n_failures": "Failures in test",
-        "pr_auc": "PR-AUC", "brier": "Brier", "recall_failure": "Recall on failures",
-    })
+    f = f.rename(
+        columns={
+            "n_test": "Test rows",
+            "n_failures": "Failures in test",
+            "pr_auc": "PR-AUC",
+            "brier": "Brier",
+            "recall_failure": "Recall on failures",
+        }
+    )
 
     degenerate = int((f["Failures in test"] == 0).sum())
     caught = float(f["Recall on failures"].max())
 
     st.dataframe(
-        f[["fold", "Test rows", "Failures in test", "PR-AUC", "Brier",
-           "Recall on failures"]],
-        hide_index=True, use_container_width=True,
+        f[["fold", "Test rows", "Failures in test", "PR-AUC", "Brier", "Recall on failures"]],
+        hide_index=True,
+        use_container_width=True,
         column_config={
             "fold": st.column_config.TextColumn("Fold", width="small"),
             "Failures in test": st.column_config.NumberColumn(
-                "Failures in test", help="Positive-class rows available to score.", format="%d"),
+                "Failures in test", help="Positive-class rows available to score.", format="%d"
+            ),
             "PR-AUC": st.column_config.NumberColumn(format="%.3f"),
             "Brier": st.column_config.NumberColumn(format="%.4f"),
             "Recall on failures": st.column_config.NumberColumn(format="%.2f"),
@@ -127,24 +143,29 @@ def _failure_trend(launches: pd.DataFrame) -> None:
         "The signal disappeared as the programme matured",
         eyebrow="Why the base rate collapsed",
         body="Landing attempts and failures per year. The failures are concentrated in the "
-             "2015–2018 learning period; a model trained chronologically is asked to predict "
-             "an outcome that has since stopped happening.",
+        "2015–2018 learning period; a model trained chronologically is asked to predict "
+        "an outcome that has since stopped happening.",
     )
     t = T.tokens()
     att = launches[launches["landing_attempted"].fillna(False)].copy()
     att["year"] = att["launched_at"].dt.year
-    g = att.groupby("year").agg(
-        attempts=("launch_id", "size"),
-        failures=("landing_success", lambda s: int((~s.fillna(True)).sum())),
-    ).reset_index()
+    g = (
+        att.groupby("year")
+        .agg(
+            attempts=("launch_id", "size"),
+            failures=("landing_success", lambda s: int((~s.fillna(True)).sum())),
+        )
+        .reset_index()
+    )
     g["failure_rate_pct"] = (100 * g["failures"] / g["attempts"]).round(1)
 
     fig = px.bar(g, x="year", y="failure_rate_pct")
     fig.update_traces(
-        marker_color=t["outcome"]["Failure"], showlegend=False,
+        marker_color=t["outcome"]["Failure"],
+        showlegend=False,
         customdata=np.stack([g["failures"], g["attempts"]], axis=-1),
         hovertemplate="%{y:.1f}% failed<br>%{customdata[0]} of %{customdata[1]} attempts"
-                      "<extra></extra>",
+        "<extra></extra>",
     )
     T.style(fig, height=300, y_title="Landing failure rate", percent=True, legend=False)
     T.chart(fig, g, key="md_failrate")
@@ -162,12 +183,11 @@ def _importance() -> None:
     )
     t = T.tokens()
     top = fi.head(12).sort_values("mean_abs_shap")
-    top["label"] = (
-        top["feature"].str.replace(r"^(num|cat)__", "", regex=True).str.replace("_", " ")
-    )
+    top["label"] = top["feature"].str.replace(r"^(num|cat)__", "", regex=True).str.replace("_", " ")
     fig = px.bar(top, x="mean_abs_shap", y="label", orientation="h")
     fig.update_traces(
-        marker_color=t["categorical"][0], showlegend=False,
+        marker_color=t["categorical"][0],
+        showlegend=False,
         hovertemplate="%{y}: %{x:.3f}<extra></extra>",
     )
     T.style(fig, height=380, x_title="Mean |SHAP|", y_title="", legend=False)
@@ -193,27 +213,38 @@ def _track_record(track: dict) -> None:
         "Live track record",
         eyebrow="Out-of-sample",
         body="Predictions are written before the launch and graded after it. This is the only "
-             "genuinely out-of-sample evidence here — a re-run of a train/test split is not.",
+        "genuinely out-of-sample evidence here — a re-run of a train/test split is not.",
     )
 
     n_scored = int(track.get("n_scored") or 0)
     c = st.columns(3, gap="small")
     c[0].metric("Predictions logged", f"{int(summary.get('n_total') or 0):,}")
     c[1].metric("Graded so far", f"{n_scored:,}")
-    c[2].metric("Rolling Brier (last 40)",
-                f"{track['brier_rolling_40']:.3f}" if track.get("brier_rolling_40") else "—")
+    c[2].metric(
+        "Rolling Brier (last 40)",
+        f"{track['brier_rolling_40']:.3f}" if track.get("brier_rolling_40") else "—",
+    )
 
     calib = track.get("calibration") or []
     if calib:
         t = T.tokens()
         cdf = pd.DataFrame(calib)
         fig = px.scatter(cdf, x="mean_predicted", y="observed_rate", size="n")
-        fig.update_traces(marker={"color": t["categorical"][0]},
-                          hovertemplate="predicted %{x:.2f} → observed %{y:.2f}<extra></extra>")
-        fig.add_shape(type="line", x0=0, y0=0, x1=1, y1=1,
-                      line={"dash": "dot", "color": t["ink_muted"], "width": 1})
-        T.style(fig, height=320, x_title="Predicted probability",
-                y_title="Observed rate", legend=False)
+        fig.update_traces(
+            marker={"color": t["categorical"][0]},
+            hovertemplate="predicted %{x:.2f} → observed %{y:.2f}<extra></extra>",
+        )
+        fig.add_shape(
+            type="line",
+            x0=0,
+            y0=0,
+            x1=1,
+            y1=1,
+            line={"dash": "dot", "color": t["ink_muted"], "width": 1},
+        )
+        T.style(
+            fig, height=320, x_title="Predicted probability", y_title="Observed rate", legend=False
+        )
         T.chart(fig, cdf, key="md_calib")
     else:
         first = summary.get("first_predicted_at")

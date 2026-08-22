@@ -38,6 +38,7 @@ def render() -> None:
 
 # --------------------------------------------------------------------------- #
 
+
 def _assumption_controls(a: dict) -> dict:
     price = a.get("list_price_usd", {})
     cap = a.get("payload_capacity_kg", {})
@@ -47,33 +48,48 @@ def _assumption_controls(a: dict) -> dict:
         c = st.columns(2)
         with c[0]:
             list_price = st.number_input(
-                "Falcon 9 list price (USD)", min_value=10_000_000, max_value=200_000_000,
-                value=int(price.get("falcon9_dedicated", 69_750_000)), step=250_000,
+                "Falcon 9 list price (USD)",
+                min_value=10_000_000,
+                max_value=200_000_000,
+                value=int(price.get("falcon9_dedicated", 69_750_000)),
+                step=250_000,
                 help="Published dedicated-launch list price. A price, not a cost.",
             )
             stage_share = st.slider(
-                "First stage as a share of vehicle cost (%)", 30, 90,
+                "First stage as a share of vehicle cost (%)",
+                30,
+                90,
                 int(reuse.get("first_stage_cost_share_pct", 60)),
                 help="Analyst assumption. The single most load-bearing number on this page.",
             )
             refurb = st.slider(
-                "Refurbishment cost, as a share of a new stage (%)", 0, 60,
+                "Refurbishment cost, as a share of a new stage (%)",
+                0,
+                60,
                 int(reuse.get("refurbishment_cost_pct", 10)),
                 help="What it costs to fly a recovered stage again.",
             )
         with c[1]:
             discount = st.slider(
-                "Flight-proven booster discount (%)", 0, 40,
+                "Flight-proven booster discount (%)",
+                0,
+                40,
                 int(price.get("falcon9_reused_discount_pct", 10)),
                 help="Public estimate of the price break on a reflown booster.",
             )
             cap_new = st.number_input(
-                "LEO capacity, expendable (kg)", 5_000, 40_000,
-                int(cap.get("leo_expendable", 22_800)), step=100,
+                "LEO capacity, expendable (kg)",
+                5_000,
+                40_000,
+                int(cap.get("leo_expendable", 22_800)),
+                step=100,
             )
             cap_reused = st.number_input(
-                "LEO capacity, booster recovered (kg)", 5_000, 40_000,
-                int(cap.get("leo_reused", 17_400)), step=100,
+                "LEO capacity, booster recovered (kg)",
+                5_000,
+                40_000,
+                int(cap.get("leo_reused", 17_400)),
+                step=100,
                 help="Lower — propellant is reserved for the landing burn.",
             )
         st.caption(
@@ -82,8 +98,12 @@ def _assumption_controls(a: dict) -> dict:
         )
 
     return {
-        "list_price": list_price, "stage_share": stage_share, "refurb": refurb,
-        "discount": discount, "cap_new": cap_new, "cap_reused": cap_reused,
+        "list_price": list_price,
+        "stage_share": stage_share,
+        "refurb": refurb,
+        "discount": discount,
+        "cap_new": cap_new,
+        "cap_reused": cap_reused,
     }
 
 
@@ -94,16 +114,27 @@ def _headline(econ: pd.DataFrame, p: dict) -> None:
     avoided = cum_reflights * saved_per_reflight
 
     c = st.columns(4, gap="small")
-    c[0].metric("Cumulative reflights", f"{cum_reflights:,}",
-                help="A warehouse fact, not an estimate. Each one is a first stage that "
-                     "did not have to be built.")
-    c[1].metric("Est. first-stage builds avoided", f"${avoided / 1e9:.1f} B",
-                help="cumulative reflights x modeled first-stage cost, net of refurbishment.")
-    c[2].metric("Est. saving per reflight", f"${saved_per_reflight / 1e6:.1f} M",
-                help="Modeled first-stage cost less modeled refurbishment.")
-    c[3].metric("Reflight share, latest quarter",
-                f"{econ['reflight_share_pct'].iloc[-1]:.0f}%",
-                help="Warehouse fact.")
+    c[0].metric(
+        "Cumulative reflights",
+        f"{cum_reflights:,}",
+        help="A warehouse fact, not an estimate. Each one is a first stage that "
+        "did not have to be built.",
+    )
+    c[1].metric(
+        "Est. first-stage builds avoided",
+        f"${avoided / 1e9:.1f} B",
+        help="cumulative reflights x modeled first-stage cost, net of refurbishment.",
+    )
+    c[2].metric(
+        "Est. saving per reflight",
+        f"${saved_per_reflight / 1e6:.1f} M",
+        help="Modeled first-stage cost less modeled refurbishment.",
+    )
+    c[3].metric(
+        "Reflight share, latest quarter",
+        f"{econ['reflight_share_pct'].iloc[-1]:.0f}%",
+        help="Warehouse fact.",
+    )
 
 
 def _cost_per_kg(econ: pd.DataFrame, p: dict) -> None:
@@ -138,7 +169,7 @@ def _cost_per_kg(econ: pd.DataFrame, p: dict) -> None:
         title,
         eyebrow="Estimate",
         body="A blended $/kg to LEO for each quarter: the published price applied to new-build "
-             "and flight-proven launches in the proportion actually flown that quarter.",
+        "and flight-proven launches in the proportion actually flown that quarter.",
     )
 
     d = econ.copy()
@@ -147,22 +178,29 @@ def _cost_per_kg(econ: pd.DataFrame, p: dict) -> None:
 
     fig = px.line(d, x="quarter", y="modeled_usd_per_kg", markers=True)
     fig.update_traces(
-        name="Blended modeled price", showlegend=False,
+        name="Blended modeled price",
+        showlegend=False,
         line={"color": t["categorical"][0], "width": 2},
-        marker={"size": 6}, hovertemplate="$%{y:,.0f}/kg (modeled)<extra></extra>",
+        marker={"size": 6},
+        hovertemplate="$%{y:,.0f}/kg (modeled)<extra></extra>",
     )
     # The blend can only ever sit between the two pure cases; drawing them makes
     # the bounds of the model explicit instead of implied.
     for y, label in ((new_per_kg, "all new-build"), (reused_per_kg, "all reflown")):
         fig.add_hline(
-            y=y, line={"color": t["ink_muted"], "width": 1, "dash": "dot"},
-            annotation_text=f"${y:,.0f}/kg — {label}", annotation_position="top left",
+            y=y,
+            line={"color": t["ink_muted"], "width": 1, "dash": "dot"},
+            annotation_text=f"${y:,.0f}/kg — {label}",
+            annotation_position="top left",
             annotation_font={"size": 10, "color": t["ink_muted"]},
         )
     T.style(fig, height=340, y_title="Modeled USD per kg to LEO", legend=False)
     fig.update_yaxes(tickprefix="$")
-    T.chart(fig, d[["quarter", "launches", "reflights", "reflight_share_pct",
-                    "modeled_usd_per_kg"]], key="ec_cpk")
+    T.chart(
+        fig,
+        d[["quarter", "launches", "reflights", "reflight_share_pct", "modeled_usd_per_kg"]],
+        key="ec_cpk",
+    )
 
     T.note(finding, caveat=not cheaper)
 
@@ -172,13 +210,15 @@ def _cumulative(econ: pd.DataFrame) -> None:
         "The physical quantity underneath every dollar on this page",
         eyebrow="Warehouse fact",
         body="Cumulative reflights. This one is measured, not modeled — it is what the "
-             "cost estimate is multiplied against.",
+        "cost estimate is multiplied against.",
     )
     t = T.tokens()
     fig = px.area(econ, x="quarter", y="cumulative_reflights", line_shape="spline")
     fig.update_traces(
-        showlegend=False, line={"color": t["categorical"][2], "width": 2},
-        fillcolor=t["accent_soft"], hovertemplate="%{y:,} cumulative reflights<extra></extra>",
+        showlegend=False,
+        line={"color": t["categorical"][2], "width": 2},
+        fillcolor=t["accent_soft"],
+        hovertemplate="%{y:,} cumulative reflights<extra></extra>",
     )
     T.style(fig, height=280, y_title="Cumulative reflights", legend=False)
     T.chart(fig, econ, key="ec_cum")

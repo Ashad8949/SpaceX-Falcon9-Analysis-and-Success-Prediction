@@ -10,15 +10,15 @@ import pandas as pd
 
 # The feature set. Every column must be knowable BEFORE liftoff.
 FEATURES = [
-    "booster_flight_seq",       # reuse count AS OF this flight
+    "booster_flight_seq",  # reuse count AS OF this flight
     "days_since_prev_flight",
     "payload_mass_kg",
     "orbit_abbrev",
     "pad_name",
-    "landing_type",             # ASDS vs RTLS — materially different difficulty
+    "landing_type",  # ASDS vs RTLS — materially different difficulty
     "booster_block",
-    "days_since_program_start", # proxy for accumulated org experience
-    "launches_last_90d",        # cadence pressure
+    "days_since_program_start",  # proxy for accumulated org experience
+    "launches_last_90d",  # cadence pressure
 ]
 
 CATEGORICAL = ["orbit_abbrev", "pad_name", "landing_type", "booster_block"]

@@ -21,13 +21,20 @@ def launch_filters(df: pd.DataFrame, key: str) -> tuple[pd.DataFrame, str]:
     left, right = st.columns([3, 2], vertical_alignment="bottom")
     with left:
         span = st.slider(
-            "Launch years", min_value=lo, max_value=hi, value=(lo, hi),
-            key=f"{key}_years", label_visibility="visible",
+            "Launch years",
+            min_value=lo,
+            max_value=hi,
+            value=(lo, hi),
+            key=f"{key}_years",
+            label_visibility="visible",
         )
     with right:
         present = [f for f in FAMILIES if f in set(df["family"])]
         picked = st.pills(
-            "Vehicle", present, selection_mode="multi", default=present,
+            "Vehicle",
+            present,
+            selection_mode="multi",
+            default=present,
             key=f"{key}_family",
         )
 

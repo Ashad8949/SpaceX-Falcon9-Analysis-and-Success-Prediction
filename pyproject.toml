@@ -42,6 +42,12 @@ include = ["src*"]
 line-length = 100
 target-version = "py311"
 
+# Archived code, held to its own standard rather than the platform's.
+# notebooks/ is the original capstone, kept verbatim as an exploration record;
+# legacy/ is the superseded Dash app. Neither is maintained, so reformatting
+# them would churn history without improving anything that runs.
+extend-exclude = ["notebooks", "legacy"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]

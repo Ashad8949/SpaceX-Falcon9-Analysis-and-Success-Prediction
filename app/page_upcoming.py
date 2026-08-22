@@ -15,14 +15,15 @@ def render() -> None:
 
 # --------------------------------------------------------------------------- #
 
+
 def _manifest() -> None:
     df = Q.upcoming()
     T.section(
         "Next up",
         eyebrow="Forward manifest",
         body="Scheduled launches with a landing intended. Each probability was written to "
-             "<code>ml.prediction_log</code> before liftoff and is graded automatically "
-             "afterwards, so the track record on the Model page cannot be quietly re-fitted.",
+        "<code>ml.prediction_log</code> before liftoff and is graded automatically "
+        "afterwards, so the track record on the Model page cannot be quietly re-fitted.",
     )
 
     if df.empty:
@@ -32,24 +33,43 @@ def _manifest() -> None:
     view = df.assign(
         p=df["p_landing_success"].astype(float),
         booster=df["booster_serial"].fillna("TBD"),
-    )[["scheduled_net", "launch_name", "pad_name", "booster",
-       "booster_flight_seq", "landing_type", "p"]]
+    )[
+        [
+            "scheduled_net",
+            "launch_name",
+            "pad_name",
+            "booster",
+            "booster_flight_seq",
+            "landing_type",
+            "p",
+        ]
+    ]
 
     st.dataframe(
-        view, hide_index=True, use_container_width=True,
+        view,
+        hide_index=True,
+        use_container_width=True,
         column_config={
             "scheduled_net": st.column_config.DatetimeColumn(
-                "Scheduled (NET)", format="YYYY-MM-DD HH:mm", width="medium"),
+                "Scheduled (NET)", format="YYYY-MM-DD HH:mm", width="medium"
+            ),
             "launch_name": st.column_config.TextColumn("Launch", width="large"),
             "pad_name": st.column_config.TextColumn("Pad", width="medium"),
             "booster": st.column_config.TextColumn("Booster", width="small"),
             "booster_flight_seq": st.column_config.NumberColumn(
-                "Flight #", format="%d", width="small",
-                help="Which flight this is for that first stage."),
+                "Flight #",
+                format="%d",
+                width="small",
+                help="Which flight this is for that first stage.",
+            ),
             "landing_type": st.column_config.TextColumn("Recovery", width="small"),
             "p": st.column_config.ProgressColumn(
-                "P(landing succeeds)", min_value=0.0, max_value=1.0, format="%.3f",
-                help="Calibrated probability from the current model version."),
+                "P(landing succeeds)",
+                min_value=0.0,
+                max_value=1.0,
+                format="%.3f",
+                help="Calibrated probability from the current model version.",
+            ),
         },
     )
 
@@ -75,8 +95,8 @@ def _slip() -> None:
         "Schedule slip",
         eyebrow="Operational",
         body="How far a launch moves between its first announced NET and the date it actually "
-             "flew. Built from weekly snapshots of the manifest, so it can only measure "
-             "movement that happened after this pipeline started watching.",
+        "flew. Built from weekly snapshots of the manifest, so it can only measure "
+        "movement that happened after this pipeline started watching.",
     )
 
     if df.empty or len(df) < 5:
@@ -96,8 +116,12 @@ def _slip() -> None:
     c[2].metric("Largest slip", f"{df['slip_days'].abs().max():.0f} d")
 
     fig = px.histogram(df, x="slip_days", nbins=40)
-    fig.update_traces(marker_color=t["categorical"][0], showlegend=False,
-                      hovertemplate="%{y} launches slipped %{x} days<extra></extra>")
-    T.style(fig, height=300, x_title="Slip (days; positive = later)",
-            y_title="Launches", legend=False)
+    fig.update_traces(
+        marker_color=t["categorical"][0],
+        showlegend=False,
+        hovertemplate="%{y} launches slipped %{x} days<extra></extra>",
+    )
+    T.style(
+        fig, height=300, x_title="Slip (days; positive = later)", y_title="Launches", legend=False
+    )
     T.chart(fig, df, key="up_slip")

@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from src.config import settings
@@ -36,7 +36,7 @@ def _incremental_filters() -> dict:
         log.info("Empty warehouse; falling back to full backfill.")
         return {}
     since = datetime.fromisoformat(latest) - timedelta(days=settings.incremental_window_days)
-    return {"net__gte": since.astimezone(timezone.utc).isoformat()}
+    return {"net__gte": since.astimezone(UTC).isoformat()}
 
 
 def run(full: bool = False) -> int:

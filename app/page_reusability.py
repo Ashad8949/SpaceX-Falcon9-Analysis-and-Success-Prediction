@@ -28,6 +28,7 @@ def render() -> None:
 
 # --------------------------------------------------------------------------- #
 
+
 def _kpis(df: pd.DataFrame) -> None:
     reflights = df[df["booster_flight_seq"] > 1]
     turn = reflights["calc_turnaround_days"].dropna()
@@ -35,24 +36,37 @@ def _kpis(df: pd.DataFrame) -> None:
     unresolved = Q.unresolved_booster_flights()
 
     monthly_median = (
-        reflights.set_index("launched_at")["calc_turnaround_days"]
-        .resample("MS").median().dropna()
+        reflights.set_index("launched_at")["calc_turnaround_days"].resample("MS").median().dropna()
     )
 
     c = st.columns(5, gap="small")
-    c[0].metric("Reflights", f"{len(reflights):,}",
-                help="Launches flown on a first stage that had flown before.")
-    c[1].metric("Median turnaround", f"{turn.median():.0f} d" if len(turn) else "—",
-                chart_data=monthly_median.tail(36).tolist(), chart_type="line",
-                help="Median days between a booster's consecutive flights.")
-    c[2].metric("Fastest turnaround", f"{turn.min():.0f} d" if len(turn) else "—",
-                help="Shortest gap between two flights of the same booster.")
-    c[3].metric("Most flights, one booster",
-                f"{int(fleet['total_flights'].max())}" if not fleet.empty else "—",
-                help=f"Leader: {fleet['booster_serial'].iloc[0]}" if not fleet.empty else None)
-    c[4].metric("Active boosters",
-                f"{int((fleet['status'] == 'active').sum())}" if not fleet.empty else "—",
-                help="Serials with a flight still ahead of them in the manifest.")
+    c[0].metric(
+        "Reflights",
+        f"{len(reflights):,}",
+        help="Launches flown on a first stage that had flown before.",
+    )
+    c[1].metric(
+        "Median turnaround",
+        f"{turn.median():.0f} d" if len(turn) else "—",
+        chart_data=monthly_median.tail(36).tolist(),
+        chart_type="line",
+        help="Median days between a booster's consecutive flights.",
+    )
+    c[2].metric(
+        "Fastest turnaround",
+        f"{turn.min():.0f} d" if len(turn) else "—",
+        help="Shortest gap between two flights of the same booster.",
+    )
+    c[3].metric(
+        "Most flights, one booster",
+        f"{int(fleet['total_flights'].max())}" if not fleet.empty else "—",
+        help=f"Leader: {fleet['booster_serial'].iloc[0]}" if not fleet.empty else None,
+    )
+    c[4].metric(
+        "Active boosters",
+        f"{int((fleet['status'] == 'active').sum())}" if not fleet.empty else "—",
+        help="Serials with a flight still ahead of them in the manifest.",
+    )
 
     if unresolved:
         T.note(
@@ -68,8 +82,8 @@ def _turnaround(df: pd.DataFrame, scope: str) -> None:
         "Turnaround compressed from months to weeks",
         eyebrow="Refurbishment",
         body="Median days between a booster's consecutive flights, by month. The median "
-             "rather than the mean, because a single long-stored booster drags an average "
-             "around and says nothing about the process.",
+        "rather than the mean, because a single long-stored booster drags an average "
+        "around and says nothing about the process.",
     )
     t = T.tokens()
     reflights = df[(df["booster_flight_seq"] > 1) & df["calc_turnaround_days"].notna()]
@@ -79,12 +93,18 @@ def _turnaround(df: pd.DataFrame, scope: str) -> None:
 
     m = (
         reflights.set_index("launched_at")["calc_turnaround_days"]
-        .resample("MS").median().dropna().rename("median_turnaround_days").reset_index()
+        .resample("MS")
+        .median()
+        .dropna()
+        .rename("median_turnaround_days")
+        .reset_index()
     )
     fig = px.line(m, x="launched_at", y="median_turnaround_days", markers=True)
     fig.update_traces(
-        name="Median turnaround", showlegend=False,
-        line={"color": t["categorical"][0], "width": 2}, marker={"size": 6},
+        name="Median turnaround",
+        showlegend=False,
+        line={"color": t["categorical"][0], "width": 2},
+        marker={"size": 6},
         hovertemplate="%{y:.0f} days<extra></extra>",
     )
     T.style(fig, height=320, y_title="Days between flights", legend=False)
@@ -101,8 +121,10 @@ def _reflight_share(df: pd.DataFrame, scope: str) -> None:
     q = (
         df.assign(quarter=df["launched_at"].dt.to_period("Q").dt.to_timestamp())
         .groupby("quarter")
-        .agg(launches=("launch_id", "size"),
-             reflights=("booster_flight_seq", lambda s: int((s > 1).sum())))
+        .agg(
+            launches=("launch_id", "size"),
+            reflights=("booster_flight_seq", lambda s: int((s > 1).sum())),
+        )
         .reset_index()
     )
     q["reflight_share_pct"] = (100 * q["reflights"] / q["launches"]).round(1)
@@ -110,7 +132,8 @@ def _reflight_share(df: pd.DataFrame, scope: str) -> None:
     fig = px.area(q, x="quarter", y="reflight_share_pct", line_shape="spline")
     fig.update_traces(
         line={"color": t["categorical"][0], "width": 2},
-        fillcolor=t["accent_soft"], showlegend=False,
+        fillcolor=t["accent_soft"],
+        showlegend=False,
         hovertemplate="%{y:.0f}% reflown<extra></extra>",
     )
     fig.update_yaxes(range=[0, 100])
@@ -126,21 +149,28 @@ def _fleet(scope: str) -> None:
         "A handful of boosters do most of the flying",
         eyebrow="Fleet leaderboard",
         body="Flights per booster serial, top 20. Colour marks whether the serial is "
-             "still in rotation.",
+        "still in rotation.",
     )
     t = T.tokens()
     top = fleet.head(20).sort_values("total_flights")
     fig = px.bar(
-        top, x="total_flights", y="booster_serial", orientation="h", color="status",
+        top,
+        x="total_flights",
+        y="booster_serial",
+        orientation="h",
+        color="status",
         color_discrete_map={"active": t["categorical"][0], "inactive": t["ink_muted"]},
         # Without an explicit category order, colouring by status splits the
         # bars into two blocks and the ranking stops being a ranking.
-        category_orders={"status": ["active", "inactive"],
-                         "booster_serial": top["booster_serial"].tolist()},
+        category_orders={
+            "status": ["active", "inactive"],
+            "booster_serial": top["booster_serial"].tolist(),
+        },
         text="total_flights",
     )
     fig.update_traces(
-        textposition="outside", textfont={"size": 11, "color": t["ink_secondary"]},
+        textposition="outside",
+        textfont={"size": 11, "color": t["ink_secondary"]},
         cliponaxis=False,
         hovertemplate="%{y}: %{x} flights<extra>%{fullData.name}</extra>",
     )
@@ -149,7 +179,9 @@ def _fleet(scope: str) -> None:
     fig.update_yaxes(showgrid=False)
     T.chart(
         fig,
-        fleet[["booster_serial", "total_flights", "successful_landings",
-               "block_version", "status"]],
-        key=f"re_fleet_{scope}", table_label="Show the full fleet roster",
+        fleet[
+            ["booster_serial", "total_flights", "successful_landings", "block_version", "status"]
+        ],
+        key=f"re_fleet_{scope}",
+        table_label="Show the full fleet roster",
     )

@@ -57,6 +57,7 @@ def _read(sql: str, dates: list[str] | None = None) -> pd.DataFrame:
 # Sliceable fact
 # --------------------------------------------------------------------------- #
 
+
 @st.cache_data(ttl=TTL, show_spinner=False)
 def launches() -> pd.DataFrame:
     """One row per completed launch, at the grain the filters operate on."""
@@ -83,7 +84,7 @@ def pads() -> pd.DataFrame:
         f"""
         select
             s.pad_name, s.pad_location,
-            {_FAMILY.replace('rocket_config', 's.rocket_config')} as family,
+            {_FAMILY.replace("rocket_config", "s.rocket_config")} as family,
             date_trunc('year', s.launched_at)::date               as year,
             count(*)                                              as launches
         from analytics_staging.stg_ll2__launches s
@@ -98,6 +99,7 @@ def pads() -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 # Published metrics marts
 # --------------------------------------------------------------------------- #
+
 
 @st.cache_data(ttl=TTL, show_spinner=False)
 def monthly() -> pd.DataFrame:
@@ -162,6 +164,7 @@ def unresolved_booster_flights() -> int:
 # Model layer
 # --------------------------------------------------------------------------- #
 
+
 @st.cache_data(ttl=TTL, show_spinner=False)
 def feature_importance() -> pd.DataFrame:
     return _read(
@@ -225,6 +228,7 @@ def freshness() -> dict:
 # --------------------------------------------------------------------------- #
 # Files
 # --------------------------------------------------------------------------- #
+
 
 @st.cache_data(ttl=TTL, show_spinner=False)
 def assumptions() -> dict:

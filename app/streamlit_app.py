@@ -61,16 +61,23 @@ def _status() -> tuple[str, list[tuple[str, str]]]:
 # hand below: the built-in top nav collapses every item into a "N more" menu
 # when its overflow measurement misfires, which is not a thing to ship.
 PAGES = [
-    st.Page(page_overview.render, title="Overview",
-            icon=":material/rocket_launch:", default=True),
-    st.Page(page_reusability.render, title="Reusability",
-            icon=":material/autorenew:", url_path="reusability"),
-    st.Page(page_economics.render, title="Economics",
-            icon=":material/payments:", url_path="economics"),
-    st.Page(page_model.render, title="Model",
-            icon=":material/model_training:", url_path="model"),
-    st.Page(page_upcoming.render, title="Upcoming",
-            icon=":material/event_upcoming:", url_path="upcoming"),
+    st.Page(page_overview.render, title="Overview", icon=":material/rocket_launch:", default=True),
+    st.Page(
+        page_reusability.render,
+        title="Reusability",
+        icon=":material/autorenew:",
+        url_path="reusability",
+    ),
+    st.Page(
+        page_economics.render, title="Economics", icon=":material/payments:", url_path="economics"
+    ),
+    st.Page(page_model.render, title="Model", icon=":material/model_training:", url_path="model"),
+    st.Page(
+        page_upcoming.render,
+        title="Upcoming",
+        icon=":material/event_upcoming:",
+        url_path="upcoming",
+    ),
 ]
 
 current = st.navigation(PAGES, position="hidden")
@@ -80,8 +87,12 @@ subtitle, pills = _status()
 T.masthead(subtitle, pills)
 
 choice = st.segmented_control(
-    "Section", [p.title for p in PAGES], default=current.title,
-    key="f9_nav", label_visibility="collapsed", width="content",
+    "Section",
+    [p.title for p in PAGES],
+    default=current.title,
+    key="f9_nav",
+    label_visibility="collapsed",
+    width="content",
 )
 if choice and choice != current.title:
     st.switch_page(next(p for p in PAGES if p.title == choice))
